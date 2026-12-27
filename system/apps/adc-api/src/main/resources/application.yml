@@ -1,0 +1,65 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: adc-api
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:5433/adc
+    username: postgres
+    password: ""
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  jackson:
+    default-property-inclusion: non_null
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+
+logging:
+  level:
+    com.adc: DEBUG
+    org.flywaydb: INFO
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    default-fetch-size: 100
+
+# 小程序（UC-10）。app-id / app-secret 留空时走本地开发模式：
+# openid 由 code 派生，整条链路可跑；上线前必须填齐，否则登录一律走派生值。
+adc:
+  wx:
+    app-id: ""
+    app-secret: ""
+    # 仓库里只放占位符；真实密钥由部署环境的 .env（ADC_WX_TOKEN_SECRET）注入，勿写回本文件。
+    token-secret: "change-me-patient-token-secret"
+    token-ttl-seconds: 604800
+    # 课程演示账号：小程序「我的」页可以不走微信授权，直接用这组口令进演示档案。
+    # 正式上线把它设成 false（或改掉口令），患者端就只剩微信登录这一条路。
+    demo-enabled: true
+    demo-username: demo
+    demo-password: "123456"
+    # 演示档案的固定 openid，与 V14 迁移里那条患者记录对应；真实患者不会撞上这个值。
+    demo-openid: demo-openid-adc
+  # 手机验证码（演示实现）：没有接真实短信通道，签发后直接把码回显给前端。
+  # 接入短信服务商后把 demo-enabled 设为 false，并在 SmsCodeService.issue 里补发送调用。
+  sms:
+    demo-enabled: true
+    demo-code: "123456"
+    ttl-seconds: 300
+    resend-seconds: 60
+  # 员工登录态（12 小时）。密钥与患者端分开，一条请求只能过其中一道闸。
+  auth:
+    # 仓库里只放占位符；真实密钥由部署环境的 .env（ADC_AUTH_TOKEN_SECRET）注入，勿写回本文件。
+    token-secret: "change-me-staff-token-secret"
+    token-ttl-seconds: 43200
+  # 后台批处理（报告图 14 说明：逾期未到诊判定不占窗体，由时间触发）
+  jobs:
+    no-show-enabled: true
+    no-show-cron: "0 5 0 * * *"
