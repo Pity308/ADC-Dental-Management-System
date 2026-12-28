@@ -20,7 +20,7 @@ import com.adc.web.dto.PatientCreateRequest;
 import com.adc.web.dto.PatientCreateRequest.AllergyInput;
 
 /**
- * UC-01 登记患者档案的控制类（报告 6.11）。
+ * 登记患者档案的控制类。
  * <p>
  * 职责边界：编排“查重 → 建档 → 同步写过敏症”三步事务，业务判断交给领域对象与显式校验。
  * 建档与过敏症必须同一事务，否则会出现“档案建好、过敏史丢了”的不一致。

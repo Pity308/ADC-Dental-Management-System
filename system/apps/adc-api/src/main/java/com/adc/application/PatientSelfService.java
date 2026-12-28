@@ -21,23 +21,23 @@ import com.adc.web.dto.WxBindRequest;
 import com.adc.web.dto.WxBookRequest;
 
 /**
- * UC-10 患者自助预约的控制类（报告 5.7 的“患者自助预约控制”）。
+ * 患者自助预约的控制类。
  * <p>
- * 它不重新实现一遍预约规则，而是把 UC-02 的 {@link AppointmentService} 当作下游：
+ * 它不重新实现一遍预约规则，而是把 {@link AppointmentService} 当作下游：
  * 同一个 book 操作，前台代下与患者自下只差三件事——<b>患者从哪来</b>、<b>渠道固定小程序</b>、
  * <b>取消要过 24 小时这道闸</b>。其余（资质匹配、排班覆盖、时段排他）一个字都不改，
- * 这正是报告反复强调的“两端共用一套业务规则”。
+ * “两端共用一套业务规则”。
  * <p>
  * 所有方法的第一个参数都是 openid，而不是 patientId：患者编号一律由服务端用 openid 换出来，
- * 接口不接受前端传患者编号，否则改一个数字就能看别人的预约（报告 6.12 鉴权约束）。
+ * 接口不接受前端传患者编号，否则改一个数字就能看别人的预约。
  */
 @Service
 public class PatientSelfService {
 
-    /** UC-10 扩展 7a：距预约开始不足 24 小时，自助取消关闭，转前台处理。 */
+    /** 距预约开始不足 24 小时，自助取消关闭，转前台处理。 */
     private static final int CANCEL_LEAD_HOURS = 24;
 
-    /** UC-10 扩展 7b：90 天内两次未到诊即暂停自助预约。 */
+    /** 90 天内两次未到诊即暂停自助预约。 */
     private static final int NO_SHOW_THRESHOLD = 2;
 
     /** 小程序建档后留给前台的提示，写进 patient.note，前台补全资料后清掉。 */
@@ -160,7 +160,7 @@ public class PatientSelfService {
     public AppointmentResult book(String openid, WxBookRequest req) {
         Patient p = requirePatient(openid);
 
-        // 扩展 7b：先判定资格，再走 UC-02 的规则；顺序反了会让患者填完表单才被拒
+        // 扩展 7b：先判定资格，再走预约规则；顺序反了会让患者填完表单才被拒
         int noShows = appointments.countRecentNoShow(p.getPatientId());
         if (noShows >= NO_SHOW_THRESHOLD) {
             throw ApiException.unprocessable(

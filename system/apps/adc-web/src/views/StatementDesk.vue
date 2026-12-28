@@ -57,7 +57,7 @@ async function openVisit(v: Visit) {
   err.value = ''
   okMsg.value = ''
   if (v.status !== '已完成') {
-    err.value = '该次就诊尚未确认完成，不能开结算单（UC-03 基本路径第 8 步）'
+    err.value = '该次就诊尚未确认完成，不能开结算单'
     return
   }
   try {
@@ -121,7 +121,7 @@ function statusTag(s: string) {
 <template>
   <div class="page-head">
     <h2>结算与收款</h2>
-    <span class="sub">UC-04 · 金额只读、逐行明细来自治疗行快照 · 本期收款在收银台完成，不接在线支付</span>
+    <span class="sub">金额只读、逐行明细来自治疗行快照 · 本期收款在收银台完成，不接在线支付</span>
   </div>
 
   <div v-if="err" class="notice error">{{ err }}</div>

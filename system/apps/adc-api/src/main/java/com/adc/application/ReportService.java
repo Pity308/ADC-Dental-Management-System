@@ -14,7 +14,7 @@ import com.adc.common.ApiException;
 import com.adc.infrastructure.persistence.ReportMapper;
 
 /**
- * UC-08 / UC-09 的报表控制类。
+ * 报表控制类。
  * <p>
  * 只做两件事：把数据库的原始行整理成前端要的结构，以及把口径写死在代码里
  * （取消率分母、激励比例），避免每个页面各算一遍。
@@ -22,7 +22,7 @@ import com.adc.infrastructure.persistence.ReportMapper;
 @Service
 public class ReportService {
 
-    /** 报告 3.1 提到的制度：按净利润的 10% 提取激励基金。 */
+    /** 激励制度：按净利润的 10% 提取激励基金。 */
     private static final BigDecimal INCENTIVE_RATE = new BigDecimal("0.10");
 
     private final ReportMapper reports;

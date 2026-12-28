@@ -95,7 +95,7 @@
         VALUES (#{patientId}, #{allergenId}, #{severity}, #{reaction}, #{firstRecordDate})
     </insert>
 
-    <!-- UC-10 绑定：只填空位，不抢占别人已绑定的档案 -->
+    <!-- 绑定：只填空位，不抢占别人已绑定的档案 -->
     <update id="bindOpenidIfAbsent">
         UPDATE patient
         SET wx_openid = #{openid}

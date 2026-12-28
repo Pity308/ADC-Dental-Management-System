@@ -12,9 +12,9 @@ import {
 import EmptyState from '../components/EmptyState.vue'
 
 /**
- * UC-06 维护牙医资质档案。
+ * 维护牙医资质档案。
  *
- * 界面对应报告的分析类：左边是「牙医」清单，右边分两块——
+ * 界面对应的分析类：左边是「牙医」清单，右边分两块——
  * 「资质」来自值表 qualification 与关联表 dentist_qualification，
  * 「执业点」来自关联表 dentist_clinic。三块都是“一对多”，
  * 所以必须点开某位牙医才能维护，不能在清单里直接编辑。
@@ -167,7 +167,7 @@ function doRemoveClinic(c: DentistClinic) {
   run(() => api.removeDentistClinic(selected.value!.employeeId, c.clinicId), '执业点已撤销')
 }
 
-/** 报告 UC-06 约束：到期前 60 天高亮。 */
+/** 约束：到期前 60 天高亮。 */
 function daysLeft(d?: string | null) {
   if (!d) return null
   const diff = new Date(d + 'T00:00:00').getTime() - Date.now()
@@ -197,7 +197,7 @@ const clinicsOfDentist = computed(() => {
 <template>
   <div class="page-head">
     <h2>资质维护</h2>
-    <span class="sub">UC-06 · 主执行者：总部管理者 · 牙医资质 + 执业点轮转，撤销前校验未来预约</span>
+    <span class="sub">主执行者：总部管理者 · 牙医资质 + 执业点轮转，撤销前校验未来预约</span>
   </div>
 
   <div v-if="err" class="notice error">{{ err }}</div>
@@ -249,13 +249,13 @@ const clinicsOfDentist = computed(() => {
           </div>
           <div class="field">
             <label>职称</label>
-            <input v-model="profile.title" placeholder="如 主治医师" />
+            <input v-model="profile.title" placeholder="如主治医师" />
           </div>
         </div>
         <div class="row">
           <div class="field" style="flex: 2">
             <label>专业方向</label>
-            <input v-model="profile.specialty" placeholder="如 牙体牙髓、种植、修复" />
+            <input v-model="profile.specialty" placeholder="如牙体牙髓、种植、修复" />
           </div>
           <button class="btn primary" :disabled="busy" @click="saveProfile">保存</button>
         </div>
@@ -364,7 +364,7 @@ const clinicsOfDentist = computed(() => {
           </div>
           <div class="field" style="flex: 1.4">
             <label>排班说明</label>
-            <input v-model="newClinic.scheduleNote" placeholder="如 周二、周四全天" />
+            <input v-model="newClinic.scheduleNote" placeholder="如周二、周四全天" />
           </div>
           <div class="field" style="flex: 0 0 96px">
             <label>主要</label>

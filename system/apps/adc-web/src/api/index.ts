@@ -22,7 +22,7 @@ export interface Clinic {
   city: string
   address: string
   phone: string
-  /** UC-07 规约要求的三个属性，由 V8 迁移补入。 */
+  /** 三个属性，由 V8 迁移补入。 */
   managerName: string | null
   email: string | null
   areaSqm: number | null
@@ -31,7 +31,7 @@ export interface Clinic {
   status: string
 }
 
-/** UC-07 新建 / 修改诊所的提交体。代码只在新建时生效。 */
+/** 新建 / 修改诊所的提交体。代码只在新建时生效。 */
 export interface ClinicSaveBody {
   clinicCode?: string
   clinicName: string
@@ -164,7 +164,7 @@ export interface Visit {
   clinicName: string
   treatments: VisitTreatment[]
   completed: boolean
-  /** 已开出的结算单号，未开单为 null（UC-04 入口靠它判断“开单”还是“调单”）。 */
+  /** 已开出的结算单号，未开单为 null（入口靠它判断“开单”还是“调单”）。 */
   statementNo: string | null
   statementStatus: string | null
 }
@@ -209,7 +209,7 @@ export interface Payment {
 export interface Dentist {
   employeeId: number
   fullName: string
-  /** 执业证书编号，全连锁唯一（UC-06 字段规则）。 */
+  /** 执业证书编号，全连锁唯一（字段规则）。 */
   licenseNo: string
   title: string
   specialty: string
@@ -332,11 +332,11 @@ export const api = {
   setClinicStatus: (id: number, status: string) =>
     http.post<Clinic>('/clinics/' + id + '/status', { status }),
 
-  // ---- UC-07 维护诊所信息（写接口只给总部） ----
+  // ---- 维护诊所信息（写接口只给总部） ----
   createClinic: (body: ClinicSaveBody) => http.post<Clinic>('/clinics', body),
   updateClinic: (id: number, body: ClinicSaveBody) => http.put<Clinic>('/clinics/' + id, body),
 
-  // ---- UC-06 维护牙医资质档案 ----
+  // ---- 维护牙医资质档案 ----
   qualifications: () => http.get<QualificationOption[]>('/qualifications'),
   dentistQualifications: (id: number) =>
     http.get<DentistQualification[]>('/dentists/' + id + '/qualifications'),
@@ -394,7 +394,7 @@ export const api = {
     http.post<AppointmentResult>('/appointments/' + id + '/status', { action, cancelReason }),
 
   /**
-   * UC-05 后台批处理：把逾期仍“待就诊”的预约批量判为未到诊。
+   * 后台批处理：把逾期仍“待就诊”的预约批量判为未到诊。
    * 每天 00:05 服务端会自己跑一次，这里是前台的手动补跑。
    */
   sweepNoShow: (clinicId?: number, graceMinutes = 15) => {

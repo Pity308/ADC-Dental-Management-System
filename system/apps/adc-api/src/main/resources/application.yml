@@ -31,7 +31,7 @@ mybatis:
     map-underscore-to-camel-case: true
     default-fetch-size: 100
 
-# 小程序（UC-10）。app-id / app-secret 留空时走本地开发模式：
+# 小程序。app-id / app-secret 留空时走本地开发模式：
 # openid 由 code 派生，整条链路可跑；上线前必须填齐，否则登录一律走派生值。
 adc:
   wx:
@@ -40,7 +40,7 @@ adc:
     # 仓库里只放占位符；真实密钥由部署环境的 .env（ADC_WX_TOKEN_SECRET）注入，勿写回本文件。
     token-secret: "change-me-patient-token-secret"
     token-ttl-seconds: 604800
-    # 课程演示账号：小程序「我的」页可以不走微信授权，直接用这组口令进演示档案。
+    # 演示账号：小程序「我的」页可以不走微信授权，直接用这组口令进演示档案。
     # 正式上线把它设成 false（或改掉口令），患者端就只剩微信登录这一条路。
     demo-enabled: true
     demo-username: demo
@@ -59,7 +59,7 @@ adc:
     # 仓库里只放占位符；真实密钥由部署环境的 .env（ADC_AUTH_TOKEN_SECRET）注入，勿写回本文件。
     token-secret: "change-me-staff-token-secret"
     token-ttl-seconds: 43200
-  # 后台批处理（报告图 14 说明：逾期未到诊判定不占窗体，由时间触发）
+  # 后台批处理
   jobs:
     no-show-enabled: true
     no-show-cron: "0 5 0 * * *"

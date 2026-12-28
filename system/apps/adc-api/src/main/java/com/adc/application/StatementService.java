@@ -19,7 +19,7 @@ import com.adc.infrastructure.persistence.StatementMapper;
 import com.adc.infrastructure.persistence.VisitMapper;
 
 /**
- * UC-04 生成结算单的控制类（报告 6.11）。
+ * 生成结算单的控制类。
  * <p>
  * 三条硬规则：
  * <ul>
@@ -97,7 +97,7 @@ public class StatementService {
     }
 
     /**
-     * 红冲（报告 UC-04 规则 3）：原单置“已红冲”，另开一张金额为负的红字单指回原单。
+     * 红冲：原单置“已红冲”，另开一张金额为负的红字单指回原单。
      * 两单在报表上相加为零，历史数据不被抹掉。
      *
      * <p>已经收过钱的单子（含部分收款）红冲时，钱要跟着退：这里补一条<b>负额退款流水</b>
@@ -156,7 +156,7 @@ public class StatementService {
     }
 
     /**
-     * 记一笔到店收款（报告 UC-04 规则 5）。
+     * 记一笔到店收款（规则）。
      * <p>
      * 一张单可以收多笔：部分支付、失败重试、退款各记一条流水；
      * 结算单上的已收金额是这些流水的汇总进度。
@@ -224,7 +224,7 @@ public class StatementService {
         st.setLines(lines);
     }
 
-    /** 结算单号 = 诊所代码 + 日期 + 四位流水，与预约单号同一套口径（报告 UC-04 规则 1）。 */
+    /** 结算单号 = 诊所代码 + 日期 + 四位流水，与预约单号同一套口径（单号规则）。 */
     private String nextStatementNo(String clinicCode, LocalDate date) {
         if (clinicCode == null) {
             throw ApiException.unprocessable("无法确定诊所代码，不能生成结算单号");

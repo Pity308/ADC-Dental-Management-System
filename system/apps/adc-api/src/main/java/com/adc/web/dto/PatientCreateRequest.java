@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * UC-01 建档入参。
+ * 建档入参。
  * <p>
  * 校验分两层：能靠单字段判断的（非空、格式、长度）放注解，交给 Spring 在进控制类之前拦掉；
  * 需要查库才能判断的（重复档案、过敏症是否在字典里、同一过敏症是否重复登记）放服务层。

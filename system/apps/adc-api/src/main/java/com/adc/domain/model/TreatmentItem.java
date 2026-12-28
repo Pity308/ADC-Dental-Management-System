@@ -7,7 +7,7 @@ import lombok.Data;
 /**
  * 治疗项目（值表 / 价目表）。
  * <p>
- * {@code requiredQualificationId} 是 UC-02 规则 5 的落点：牙医只能被安排在其持有资质的项目上。
+ * {@code requiredQualificationId} 是规则 5 的落点：牙医只能被安排在其持有资质的项目上。
  * 该列为空表示不限资质（检查、洁牙一类）。
  */
 @Data

@@ -3,7 +3,7 @@ const CONFIG = require('../../config.js')
 const avatar = require('../../utils/avatar.js')
 
 /**
- * 牙医简介（UC-02 选医生时的辅助页）。
+ * 牙医简介（选医生时的辅助页）。
  * 简历内容来自 V13 dentist_profile + 预约/就诊实时统计，
  * 与员工端「牙医名片」页是同一个接口、同一份数据，避免两处口径不一致。
  */

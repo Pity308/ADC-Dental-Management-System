@@ -26,13 +26,13 @@ import com.adc.web.dto.TreatmentAddRequest;
 import com.adc.web.dto.VisitStartRequest;
 
 /**
- * UC-03 就诊与治疗的边界类（牙医工作台）。
+ * 就诊与治疗的边界类（牙医工作台）。
  * <p>
- * 注意这里没有“把预约改成已就诊”的接口——那是 UC-05 前台的动作，
- * 报告要求预约状态只有一个改写入口。
+ * 注意这里没有“把预约改成已就诊”的接口——那是前台到诊登记的动作，
+ * 预约状态只有一个改写入口。
  * <p>
- * 权限：读就诊记录前台也要（UC-04 结算要按就诊开单），但<b>写治疗只给牙医</b>——
- * 报告 6.14 说得很直白，治疗清单由牙医产出，前台据此开单，反过来就是越权。
+ * 权限：读就诊记录前台也要（结算要按就诊开单），但<b>写治疗只给牙医</b>——
+ * 治疗清单由牙医产出，前台据此开单，反过来就是越权。
  */
 @RequireRole({UserAccount.ROLE_DENTIST, UserAccount.ROLE_RECEPTIONIST, UserAccount.ROLE_ADMIN})
 @RestController

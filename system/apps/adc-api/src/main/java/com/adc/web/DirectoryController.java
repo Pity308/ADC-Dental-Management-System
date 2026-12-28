@@ -31,9 +31,9 @@ import com.adc.web.dto.DentistProfileRequest;
 import com.adc.web.dto.QualificationGrantRequest;
 
 /**
- * 组织与人员的边界类（UC-06 维护牙医资质档案 / UC-07 维护诊所信息）。
+ * 组织与人员的边界类（维护牙医资质档案 / 维护诊所信息）。
  *
- * <p>呼应报告 6.13 的窗体划分：这两个用例各对应总部管理台的一个窗体，
+ * <p>窗体划分：这两个用例各对应总部管理台的一个窗体，
  * 所以读接口与写接口放在同一个边界类里，业务判断全部下沉到 {@link ArchiveService}。
  * 本类只做三件事：取入参、转调服务、回填结果。
  *
@@ -55,7 +55,7 @@ public class DirectoryController {
         this.archive = archive;
     }
 
-    // ==================== UC-06 读 ====================
+    // ==================== 读 ====================
 
     @RequireRole({UserAccount.ROLE_ADMIN, UserAccount.ROLE_DENTIST})
     @GetMapping("/dentists")
@@ -92,7 +92,7 @@ public class DirectoryController {
         return archive.dentistClinics(id);
     }
 
-    // ==================== UC-06 写 ====================
+    // ==================== 写 ====================
 
     @RequireRole(UserAccount.ROLE_ADMIN)
     @PutMapping("/dentists/{id}")
@@ -129,7 +129,7 @@ public class DirectoryController {
         return archive.removeClinic(id, clinicId);
     }
 
-    // ==================== UC-07 写 ====================
+    // ==================== 写 ====================
 
     /** 新建诊所。读接口在 ClinicController（公开，小程序也要看）。 */
     @RequireRole(UserAccount.ROLE_ADMIN)

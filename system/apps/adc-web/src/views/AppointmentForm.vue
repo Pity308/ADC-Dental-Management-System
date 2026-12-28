@@ -133,7 +133,7 @@ async function submit() {
   ok.value = null
   warnings.value = []
   if (!patient.value) {
-    err.value = '请先检索并选中患者（新患者请先做 UC-01 建档）'
+    err.value = '请先检索并选中患者（新患者请先做建档）'
     return
   }
   if (!picked.value) {
@@ -179,7 +179,7 @@ watch([clinicId, date, minutes], () => {
 <template>
   <div class="page-head">
     <h2>预约登记</h2>
-    <span class="sub">UC-02 · 资质匹配 + 时段排他，均由服务端判定，界面只做呈现</span>
+    <span class="sub">资质匹配 + 时段排他，均由服务端判定，界面只做呈现</span>
   </div>
 
   <div v-if="err" class="notice error">{{ err }}</div>
@@ -207,7 +207,7 @@ watch([clinicId, date, minutes], () => {
         <div v-if="searched" style="margin-top: 10px">
           <div v-if="!patients.length" class="notice warn">
             系统提示该患者为新患者（扩展路径 1a）—— 请先到
-            <a href="#/reception/patient">患者建档</a> 完成 UC-01，再回到本页受理。
+            <a href="#/reception/patient">患者建档</a> 完成，再回到本页受理。
           </div>
           <table v-else class="data">
             <thead>

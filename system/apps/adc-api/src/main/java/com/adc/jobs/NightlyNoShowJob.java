@@ -10,7 +10,7 @@ import com.adc.application.AppointmentService;
 import com.adc.application.dto.SweepResult;
 
 /**
- * 每日逾期未到诊判定（UC-05 的后台批处理）。
+ * 每日逾期未到诊判定（后台批处理）。
  *
  * <p>为什么要有：取消率的分子是“未到诊＋已取消”，分母再加上“已就诊”。
  * 患者没来、前台又忘了点“未到诊”，这条预约就停在“待就诊”，两头都不算——
@@ -23,7 +23,7 @@ import com.adc.application.dto.SweepResult;
  *   <li><b>按预计时长顺延</b>：判定条件是“预约时间 + 预计时长 + 宽限”，
  *       60 分钟的洁牙在开始后 30 分钟仍在治疗中，不该被判未到诊；</li>
  *   <li><b>不覆盖已开就诊的</b>：有就诊记录的患者走“已就诊”，
- *       这条由 {@code status = 待就诊} 的条件天然保证。</li>
+ * 这条由 {@code status = 待就诊} 的条件天然保证。</li>
  * </ul>
  *
  * <p>手动补跑走 {@code POST /api/appointments/sweep}，前台的到诊登记页有按钮。

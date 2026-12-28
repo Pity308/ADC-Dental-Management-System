@@ -326,7 +326,7 @@ function money(v: number) { return '¥' + Number(v).toFixed(0) }
               </span>
             </label>
             <p class="sms-demo">
-              课程演示：验证码固定为 <b>123456</b>，已自动填好；正式环境会发送到手机短信。
+              演示：验证码固定为 <b>123456</b>，已自动填好；正式环境会发送到手机短信。
             </p>
           </div>
 

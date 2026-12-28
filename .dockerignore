@@ -1,10 +1,10 @@
 # 构建镜像时不该带进去的东西
 #
-# 这个文件放在仓库根，Dockerfile 的上下文就是根目录。
+# 这个文件放在仓库根，Dockerfile 的构建上下文就是仓库根目录。
 
 # 本机编译产物
-apps/adc-api/target/
-apps/adc-web/dist/
+system/apps/adc-api/target/
+system/apps/adc-web/dist/
 
 # 依赖与本机工具链（工具链是 Windows 版，进 Linux 镜像没用）
 .m2/
@@ -15,13 +15,13 @@ bin/
 
 # 运行时与私密配置
 .env
-deploy/.env
+system/deploy/.env
 *.log
 
 # 前端依赖（镜像里用 npm ci 重装，平台无关）
-apps/adc-web/node_modules/
+system/apps/adc-web/node_modules/
 
 # 小程序不参与容器构建
-apps/adc-miniapp/
-docs/
+system/apps/adc-miniapp/
+system/docs/
 *.md

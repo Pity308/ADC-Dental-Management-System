@@ -43,7 +43,7 @@
     </select>
 
     <!--
-      ==================== 牙医名片（UC-02 患者选医生） ====================
+      ==================== 牙医名片（患者选医生） ====================
 
       统计走两个派生表再 LEFT JOIN，而不是每列一个标量子查询：
       同一张 appointment 要算「累计 / 本月 / 患者数 / 首诊时间」四件事，
@@ -113,7 +113,7 @@
     </select>
 
 
-    <!-- ==================== UC-06 牙医资质档案 ==================== -->
+    <!-- ==================== 牙医资质档案 ==================== -->
 
     <select id="findQualifications" resultType="com.adc.application.dto.QualificationOption">
         SELECT qualification_id  AS qualification_id,

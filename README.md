@@ -1,116 +1,183 @@
-# ADC 牙科连锁信息管理系统
+# ADC 牙科连锁信息管理系统（Spring Boot 3 + MyBatis + PostgreSQL 16 + Vue 3 + 微信小程序）
 
-安德鲁牙科连锁（ADC，广东省 15 家诊所）的信息管理系统：对外官网 + 内部员工工作台 + 患者端微信小程序，覆盖建档、预约、到诊、治疗、结算与经营分析。
-
-> 系统已上线：<http://47.111.70.208:8080/> —— 打开是官网首页，右上角 **员工登录** 进工作台（`demo` / `123456`），
-> **患者登录** 里给出三种预约方式：网站自助预约、小程序扫码、前台电话 `020-8888 6688`。
+> 面向连锁口腔诊所（安德鲁牙科连锁 ADC，广东省 15 家门店）的一体化信息管理系统：**员工端工作台（前台 / 牙医 / 总部三角色）+ 患者端微信小程序 + 对外官网门户 + 后端 REST API**，覆盖「患者建档 → 预约 → 到诊 → 就诊治疗 → 收费结算 → 经营报表」完整业务链。
 >
-> 患者端小程序（UC-10）已可扫码体验 —— **微信扫码即用，无需任何设置**，
-> 详见 [SYSTEM.md 第六节](SYSTEM.md#六患者端小程序可扫码体验)。
+> 后端 **Java 21 + Spring Boot 3.3.5 + MyBatis 3 + PostgreSQL 16 + Flyway（V1–V23，23 张表）**；员工端 **Vue 3 + TypeScript + Vite + Pinia**；患者端**原生微信小程序**（微信云开发云函数透明转发，免备案域名）；部署 **Docker Compose + nginx**。重点攻克 **预约时段并发排他（PostgreSQL GiST 排他约束兜底，不做「先查后写」）**、**单号生成串行化（事务级咨询锁 + 唯一约束双保险）**、**资质 × 排班 × 时长 多维可约时段计算**、**HMAC 签名票据 + 拦截器注解式 RBAC**、**员工端与小程序共用同一套服务层规则** 与 **资金链路可追溯（价目快照 / 收款幂等 / 红冲负额单）**。
+>
+> **在线演示**：<http://47.111.70.208:8080/> —— 员工端演示账号 `demo` / `123456`，操作路线见 [SYSTEM.md](./SYSTEM.md)。
 
-**[🖥️ 操作指南：如何登录并操作演示系统（SYSTEM.md）](SYSTEM.md)** —— 公网地址、演示账号、五分钟演示路线
+---
 
-<img src="miniapp-shots/trial-qr-card-1225.png" width="300" alt="患者端小程序体验版二维码">
+## 一、核心业务与系统架构
 
-<sub>体验版二维码，2026-12-25 前有效；过期后重新下载并替换本图即可，无需改代码。</sub>
+```mermaid
+flowchart LR
+    subgraph Client["入口"]
+        Web["员工端 Web<br/>Vue 3 + TS + Vite（三工作台）"]
+        Mini["患者端小程序<br/>原生微信小程序"]
+        Portal["官网门户 / 在线预约"]
+    end
+    Web --> Nginx["nginx：静态托管 + /api 反代"]
+    Portal --> Nginx
+    Mini -->|"云函数 adcApi（只放行 /api/）"| API
+    Nginx -->|"/api"| API["Spring Boot 3.3.5 + MyBatis 3<br/>Controller → Service → Mapper"]
+    API --> Auth["鉴权拦截器<br/>员工 HMAC 票据 + 患者 openid 票据<br/>@RequireRole / @PublicApi"]
+    Auth --> Svc["Service 层（事务边界、审计、规则）"]
+    Svc --> DB[("PostgreSQL 16<br/>Flyway V1–V23 · 23 张表<br/>GiST 排他约束 / 咨询锁")]
+    Svc --> Job["NightlyNoShowJob<br/>每日 00:05 逾期未到诊判定"]
+    Svc --> Audit["audit_log（与业务同事务）"]
+```
 
-## 技术栈与架构
+### 预约 / 就诊状态机
 
-| 层 | 技术 | 说明 |
-| --- | --- | --- |
-| 患者端 | 微信小程序（原生） | 实名建档、自助选时段预约、我的预约、24 小时内取消 |
-| 员工端 | Vue 3 + TypeScript + Vite | 三个工作台（前台 / 牙医 / 总部）、九个用例窗体 + 时间表视图 |
-| 后端 | Spring Boot 3 + Java 21 + MyBatis | 10 个系统用例，BCrypt 口令 + 签名票据 + 角色准入 |
-| 数据库 | PostgreSQL 16 | 23 张表，Flyway 迁移 V1–V23 |
-| 部署 | Docker Compose | nginx + Spring Boot + PostgreSQL 三容器，阿里云 ECS（Ubuntu 22.04） |
+```mermaid
+stateDiagram-v2
+    [*] --> 待就诊: 选定牙医与时段（排他约束兜底，冲突返回 409）
+    待就诊 --> 已就诊: 前台到诊登记（状态唯一改写入口）
+    待就诊 --> 未到诊: 每日 00:05 批处理 / 手工补跑（超时 15 分钟 + 预计时长）
+    待就诊 --> 已取消: 前台取消（须填原因）/ 小程序距开始 ≥ 24 小时自助取消
+    已就诊 --> [*]
+    未到诊 --> [*]
+    已取消 --> [*]
+```
 
-## 项目结构
+> 取消率口径固定为 `(未到诊 + 已取消) / (已就诊 + 未到诊 + 已取消)`；散客（无预约单）不进该口径。结算单状态：`待出具 → 已出具 → 待支付 → 已结算 → 已红冲`（红冲另开一张负额红字单指回原单，原单与红字单自然抵销）。
+
+---
+
+## 二、核心技术栈与工程亮点
+
+### 核心技术栈清单
+
+| 层级 | 技术选型 | 在本项目中的落地场景 |
+|---|---|---|
+| 核心框架 | **Java 21 / Spring Boot 3.3.5 / Spring MVC / Validation** | `record` DTO、`@RestControllerAdvice` 统一异常结构、`@Scheduled` 定时任务、`@Transactional` 事务边界 |
+| 持久层与迁移 | **MyBatis 3.0.3（XML Mapper）/ HikariCP / Flyway / PostgreSQL 16** | 23 张表、GiST 排他约束、`pg_advisory_xact_lock` 咨询锁、V1–V23 版本化迁移、`tsrange` 区间重叠判定 |
+| 认证与权限 | **BCrypt（spring-security-crypto）/ HMAC-SHA256 签名票据 / 拦截器 + `@RequireRole`** | 前台 / 牙医 / 总部三角色 RBAC；员工票据与患者票据两套密钥、两套拦截器互不串用；患者接口只从票里取 openid，不接收 `patientId` |
+| 患者端 | **原生微信小程序（WXML / WXSS / JS）+ 微信云开发云函数** | 实名建档（查重）、选时段预约、我的预约、24 小时取消闸；云函数 `adcApi` 只做 `/api/` 透明转发（免备案域名） |
+| 员工端 | **Vue 3.5 + TypeScript 5.7 + Vite 6 + Pinia + vue-router** | 前台 / 牙医 / 总部三工作台、9 个业务窗体 + 时间表视图（周视图 / 30 天热力）、hash 路由按角色拦截 |
+| 可观测与运维 | **健康端点 / 审计日志 / Docker Compose / nginx / 备份恢复脚本** | `/api/health`、`/api/health/schema`、同事务审计、三容器编排（仅 web 对外暴露端口）、`backup.sh` / `restore.sh` |
+
+### 六大核心工程亮点
+
+1. **预约并发零撞车：PostgreSQL GiST 排他约束兜底，不做「先查后写」**
+   预约落库直接插入，由数据库约束 `EXCLUDE USING gist (employee_id WITH =, tsrange(appointment_time, appointment_time + expected_minutes, '[)') WITH &&) WHERE (status <> '已取消')` 保证「同一牙医时间区间不重叠」；捕获约束冲突 `ex_appointment_no_overlap` 后转成 `409`，提示前台重选时段。已取消的预约不占位，可被重新预约；`30 分钟` 为最小时段粒度，单次就诊 `30–240 分钟` 且必须为 30 的整数倍。区间按 `[开始, 结束)` 判定，`60 分钟的洁牙在开始后 30 分钟仍在进行` 不会被误判空闲。
+2. **单号生成无竞态：事务级咨询锁 + 唯一约束双保险**
+   预约单号 / 结算单号统一规则「诊所代码 + 日期 + 四位流水」（如 `GZTH202612010007`）。取号前 `SELECT pg_advisory_xact_lock(hashtext('appointment_no:<前缀>'))` 在事务内串行化同一前缀的并发取号，`UNIQUE` 约束兜底；事务结束锁自动释放，不引入额外表或 Redis。
+3. **多维可约时段引擎（资质 × 排班 × 时长 × 占用）**
+   `GET /api/availability` 按「治疗项目要求的资质全部被该牙医持有 → 牙医在该诊所当日有排班且完整覆盖整个就诊时长 → 时段内无重叠预约 → 不早于当前时刻」四重条件筛人并切片（30 分钟一格）；任何一项不满足的牙医不会出现在结果里（无资质可做时提示转诊而不是含糊说没空）。可预约窗口为**滚动窗口**「当天起至下个月同一天」（Java `plusMonths(1)` 月末 clamp，前端与小程序同规则，如 1/31 → 2/28）。
+4. **无 Spring Security 的轻量 RBAC：HMAC 签名票据 + 拦截器 + 注解**
+   登录后签发 `HmacSHA256` 票据（`employeeId|accountId|roleCode|clinicId|exp`，12 小时有效），角色写进票里而不是由前端传；`StaffAuthInterceptor` 验签并解析 `StaffPrincipal`，`@RequireRole` 在方法级准入，`@PublicApi` 显式放行。患者端另一套 `WxAuthInterceptor` + `openid` 票据（7 天），接口不接受 `patientId`，一律从票里的 openid 反查患者——改一个数字就想看别人预约在结构上做不到；服务端再判归属，越权返回 403。口令 BCrypt 哈希存储。
+5. **状态收敛 + 机器兜底 + 同事务审计**
+   预约状态只能从「待就诊」出发，由前台到诊登记唯一入口改写；`NightlyNoShowJob` 每日 00:05 以「预约时间 + 预计时长 + 15 分钟宽限 < 当前」把仍为待就诊且无就诊记录的预约判为未到诊（也可 `POST /api/appointments/sweep` 手工补跑），避免取消率的分母被悄悄漏掉。`audit_log` 与业务同事务写入（业务回滚则审计无痕），detail 记人话（如「待就诊 → 已就诊（患者到场）」），定时任务落成「系统」操作者。
+6. **资金链路可追溯：价目快照 / 收款幂等 / 红冲负额单**
+   就诊录入治疗项时单价一律取价目表（客户端传不同价格直接拒绝），确认就诊后治疗行冻结；结算单金额只读、逐行来自治疗行快照。收款流水以收款凭据号 `gateway_txn_no` 作幂等键防重复入账；红冲不改原单，另开一张 `reversal_of_id` 指回原单的负额红字单，原单置「已红冲」，两单在报表中自然抵销。
+
+---
+
+## 三、数据库设计（PostgreSQL 16 · Flyway V1–V23 · 23 张表）
+
+| 域 | 表 | 关键约束 / 索引与设计理由 |
+|---|---|---|
+| 患者 | `patient`、`patient_allergy`、`allergen` | 手机号检索 + 建档查重（同名同电话、出生日期为空时退化匹配）；过敏史逐项关联字典表（不允许只填「有」）；紧急联系人后续迁移补列 |
+| 组织与人员 | `clinic`、`clinic_hours`、`employee`、`receptionist`、`dentist`、`administrator`、`dentist_profile`、`dentist_clinic`、`qualification`、`dentist_qualification`、`dentist_schedule`、`user_account` | 角色子类表（前台 / 牙医 / 总部）；牙医资质 = 值表 + 关联表；执业证书编号全连锁唯一、主执业点唯一；诊所代码全连锁唯一且建档后只读（作单号前缀）；排班按「诊所 × 日期 × 时段」铺满一年 |
+| 预约与治疗 | `appointment`、`appointment_treatment`、`treatment_item` | `ex_appointment_no_overlap` GiST 排他约束；`appointment_no` 唯一；`treatment_item.required_qualification_id` 落资质要求；治疗项目价格字典 |
+| 就诊 | `visit`、`visit_treatment` | 每次就诊 1:1 对应预约（`appointment_id` 唯一）；治疗行记 FDI 牙位（11–48 / 51–85）与单价快照；就诊确认后治疗行不可改 |
+| 结算与收款 | `statement`、`payment` | 结算单 `statement_no` 唯一、`visit_id` 唯一；状态机 `待出具→已出具→待支付→已结算→已红冲`；`reversal_of_id` 自反指向原单；收款 `gateway_txn_no` 幂等键，退款为负额 |
+| 审计 | `audit_log` | 实体 + 实体 ID + 动作 + 操作者 + 可读描述，`(entity, entity_id)`、`created_at` 索引；与业务同事务 |
+
+---
+
+## 四、核心接口列表（`/api`，统一返回固定结构 JSON）
+
+| 模块 | 方法与路径 | 说明 |
+|---|---|---|
+| 认证 | `POST /auth/login`、`GET /auth/me` | 员工登录（BCrypt 校验 → HMAC 票据）/ 当前登录者 |
+| 患者 | `GET/POST /patients`、`GET /patients/{id}`、`GET /patients/{id}/visits`、`GET /allergens` | 建档（手机号查重提示）、按电话检索、档案与就诊史、过敏字典 |
+| 预约 | `GET /availability`、`GET/POST /appointments`、`GET /appointments/{id}`、`POST /appointments/{id}/status`、`POST /appointments/sweep`、`GET /appointments/by-no/{no}`、`GET /my/appointments` | 可约时段计算、受理预约（冲突 409）、状态改写（到诊/未到诊/取消）、逾期未到诊批量补跑、按单号查、牙医「我的预约」 |
+| 就诊与治疗 | `POST /visits`、`GET /visits`、`GET /visits/{id}`、`POST /visits/{id}/treatments`、`POST /visits/{id}/confirm`、`GET /visits/ledger`、`GET /dentist/patients`、`GET /dentists/{employeeId}/visits/today` | 开始就诊、追加治疗行（价目校验 + 过敏冲突检查）、确认就诊冻结、前台就诊流水（仅四列）、牙医患者记录 |
+| 结算与收款 | `POST /statements`、`GET /statements/{id}`、`GET /statements/by-no/{no}`、`GET /patients/{patientId}/statements`、`POST /statements/{id}/reverse`、`POST /statements/{id}/payments`、`GET /statements/{id}/payments` | 开单（按就诊治疗行快照）、红冲、收款登记、流水查询 |
+| 报表 | `GET /reports/cancellation`、`GET /reports/quarter`、`GET /reports/quarter/export`、`GET /reports/cancellation/export` | 经营报表 / 季度业绩（含激励基金试算）/ CSV 导出 |
+| 组织档案 | `/dentists`、`/dentist-cards`、`/qualifications`、`/dentists/{id}/qualifications`、`/dentists/{id}/clinics`、`/clinics`、`/clinics/{id}`、`/clinics/{id}/status` | 牙医名片与资质维护、执业点轮转、诊所信息维护（仅总部） |
+| 患者端小程序 | `POST /wx/login`、`POST /wx/demo-login`、`POST /wx/bind`、`GET /wx/me`、`GET/POST /wx/appointments`、`POST /wx/appointments/{id}/cancel`、`GET /wx/dentists`、`GET /wx/statements`、`GET /wx/visits` | 微信登录换 openid、实名建档绑定、自助预约（复用预约服务）、24 小时取消、账单与就诊记录（只读） |
+| 官网公开预约 | `POST /public/sms-code`、`POST /public/appointments` | 短信验证码（同手机号 60 秒一次，演示环境固定 `123456`）、免登录预约 |
+| 审计与健康 | `GET /audit`、`GET /health`、`GET /health/schema` | 审计日志（总部）；健康检查与 Flyway 版本 |
+
+> 权限：登录、官网公开预约与 `/wx/**` 由对应拦截器放行；员工接口按 `@RequireRole` 限定前台 / 牙医 / 总部；越权返回 `403`，未登录 `401`。
+
+---
+
+## 五、快速启动与测试
+
+### 1. Docker Compose 一键启动（推荐）
+
+```bash
+cp .env.example .env        # 修改三处密钥：POSTGRES_PASSWORD / ADC_AUTH_TOKEN_SECRET / ADC_WX_TOKEN_SECRET
+docker compose up -d --build
+```
+
+启动后访问：
+
+- 系统首页 / 员工登录：<http://localhost/>（演示账号 `demo` / `123456`）
+- 健康检查：`curl http://localhost/api/health`
+- 数据库排障：`docker compose exec db psql -U adc -d adc`
+
+三个容器：`web`（nginx 托管静态站 + `/api` 反代，唯一对外端口）、`api`（Spring Boot，仅内网 8080）、`db`（PostgreSQL 16，仅内网 5432）。首次启动自动执行 Flyway V1–V23 建表并写入种子数据。
+
+### 2. 本地开发
+
+```bash
+# 后端（需 JDK 21 + Maven 3.9，PostgreSQL 16 监听 127.0.0.1:5433，连接参数见 application.yml）
+cd system/apps/adc-api
+mvn spring-boot:run
+
+# 员工端（Node 20+）
+cd system/apps/adc-web
+npm ci
+npm run dev          # http://localhost:5173，/api 由 Vite 代理到 127.0.0.1:8080
+```
+
+患者端小程序：用微信开发者工具导入 `system/apps/adc-miniapp`，关闭「校验合法域名」后本地直连后端；体验版走云函数 `adcApi` 转发，详见 [MINIAPP-TRIAL.md](./MINIAPP-TRIAL.md)。
+
+### 3. 接口冒烟验证（无第三方依赖）
+
+后端跑起来后依次执行：
+
+```bash
+python system/docs/staff-auth-smoke.py   # 登录与角色权限（401/403）
+python system/docs/archive-smoke.py      # 诊所 / 资质 / 执业点维护
+python system/docs/ops-smoke.py          # 红冲、逾期未到诊批处理、审计日志
+python system/docs/wx-api-smoke.py       # 患者端自助预约接口
+```
+
+四个脚本共 116 项断言，涵盖正常路径、越权拒绝与边界条件；`seed-daily-appointments.py` 可批量生成演示预约。
+
+---
+
+## 六、目录结构
 
 ```
 .
 ├─ system/
-│  ├─ apps/adc-api/       后端源码（pom.xml + src/）与 Flyway 迁移 V1–V23
-│  ├─ apps/adc-web/       员工端 Vue 源码
-│  ├─ apps/adc-miniapp/   患者端小程序源码
-│  ├─ deploy/             生产编排：Dockerfile.api / Dockerfile.web / nginx.conf / 备份恢复脚本
-│  ├─ deploy-server/      服务器部署脚本与打包产物
-│  └─ docs/               接口冒烟脚本、接口清单
+│  ├─ apps/
+│  │  ├─ adc-api/         后端：Spring Boot 3 + Java 21 + MyBatis + Flyway（V1–V23）
+│  │  ├─ adc-web/         员工端：Vue 3 + TypeScript + Vite（含构建产物 dist/）
+│  │  └─ adc-miniapp/     患者端：原生微信小程序 + 云函数 adcApi
+│  ├─ deploy/             Dockerfile.api / Dockerfile.web / nginx.conf / backup.sh / restore.sh
+│  ├─ deploy-server/      服务器部署产物
+│  └─ docs/               接口冒烟脚本与数据生成脚本
 ├─ docker-compose.yml     三容器编排（web / api / db）
-├─ .env.example           环境变量模板（密钥通过环境变量注入）
-├─ ADC-system-source.zip  源码打包（233 个文件，不含密钥与构建产物）
-├─ miniapp-shots/         小程序界面截图与体验版二维码
-├─ SYSTEM.md              演示操作指南
-└─ MINIAPP-TRIAL.md       小程序体验版说明
+├─ .env.example           环境变量模板（密钥均由环境变量注入，仓库内只放占位符）
+├─ SYSTEM.md              在线演示操作指南（演示路线、演示账号）
+├─ MINIAPP-TRIAL.md       小程序体验版说明（云函数转发方案、二维码更新步骤）
+└─ miniapp-shots/         小程序界面截图与体验版二维码
 ```
 
-`system/apps/adc-api/src/main/resources/application.yml` 里的密钥是占位符，实际部署时从环境变量或 `.env` 注入（模板见 `.env.example`）。
-源码已排除依赖目录（node_modules / target）和真实密钥。
+---
 
-## 预约看诊流程（一图看懂）
+## 七、演示环境与说明
 
-**三个入口、一套规则**：患者可以自己用小程序约，也可以打前台电话约、直接到店让前台约；不预约直接来的散客也能当场开诊。无论从哪个入口进来，最后都走同一个预约服务、同一套校验。
-
-```mermaid
-flowchart TD
-    A["患者需要看牙"] --> B{预约渠道}
-    B -->|"① 小程序自助"| C1["微信登录 → 实名绑定 → 选诊所 / 项目 / 日期"]
-    B -->|"② 打电话给前台"| C2["前台按手机号调取档案 → 选诊所 / 项目 / 日期"]
-    B -->|"③ 直接到店"| C3["前台现场建档或调档 → 同上选时段"]
-    C1 --> S["选牙医的可约时段"]
-    C2 --> S
-    C3 --> S
-    S --> V["统一校验：资质 · 排班 · 30 分钟格 · 时段排他"]
-    V -->|"通过"| OK["生成预约单 · 状态「待就诊」"]
-    V -->|"冲突 409"| NG["提示该时段已被占用，重新选"]
-    NG --> S
-    OK --> D{到诊当天}
-    D -->|"到店登记"| D1["已就诊"]
-    D -->|"逾期 15 分钟未到"| D2["未到诊"]
-    D -->|"小程序 24 小时内自助取消"| D3["已取消"]
-    D1 --> T["开始就诊 → 记录牙位与治疗项 → 结算收款"]
-    B -->|"④ 不预约直接来"| W["散客就诊：不补造预约，当场开诊"]
-```
-
-### 三个预约渠道对照
-
-| 渠道 | 谁操作 | 在哪儿操作 | 渠道字段 | 特点 |
-| --- | --- | --- | --- | --- |
-| 小程序自助 | 患者本人 | 小程序「预约」页 | `小程序`（固定） | 唯一可自助取消：距开始 ≥ 24 小时 |
-| 电话 | 前台 | Web「预约登记」 | `电话` | 先按手机号调取档案再约 |
-| 到店 | 前台 | Web「预约登记」 | `到店` | 现场建档 + 当场预约 |
-| 散客（不预约） | 前台 / 牙医 | Web「就诊工作台」 | 无预约单 | 不补造预约，`appointment_id` 留空 |
-
-### 患者怎么选医生（牙医名片）
-
-小程序第 4 步「选择时段与牙医」里，每位医生都带形象照、职称、学历、擅长方向与累计接诊量；点头像或「看简介」可展开完整简历（院校、执业年限、荣誉、一句话介绍）。员工端「前台收银台 → 牙医名片」与「总部管理台 → 牙医名片」是同一个页面，和患者端读的是同一份数据，方便核对口径。
-
-- 履历存 `dentist_profile` 表（V13 迁移）：学历、院校、执业起始年、擅长标签、荣誉、简介、形象照。
-- 累计挂号 / 本月预约 / 服务患者数由 `appointment`、`visit` 实时聚合；累计挂号 = 上线前台账基数 `baseline_cases` + 系统内有效预约（不含已取消）。
-- 对外只返回名片字段；执业证书编号与资质有效期归 UC-06 资质维护，患者端接口不暴露。
-
-### 关键规则（两端完全一致）
-
-1. **可约窗口**：今天起至下个月同一天（如 1/31 可约到 2/28）。Web 与小程序的月份加法都做了月末 clamp，两端不会给出不同的可选范围。
-2. **时段粒度**：30 分钟一格；单次就诊 30~240 分钟，且必须是 30 的整数倍。
-3. **资质匹配**：所选治疗项目要求的资质，接诊牙医必须全部具备；若全连锁无人具备，提示转诊，而不是含糊地说"没空"。
-4. **排班覆盖**：牙医在该时段的排班要完整覆盖整个就诊时长。
-5. **并发兜底**：同一位牙医的同一时段唯一，靠数据库约束 `ex_appointment_no_overlap` 保证；撞车返回 409 由前台重新选，不做"先查后写"。
-6. **单号**：诊所代码 + 日期 + 四位流水，如 `GZTH202612010007`；取号用事务级咨询锁串行，唯一约束是第二道保险。
-
-### 状态只有四个，且只能从「待就诊」出发
-
-`待就诊 → 已就诊 / 未到诊 / 已取消`。前台「到诊登记」是唯一改写入口；每日 00:05 另有批处理，把"预约结束时间 + 15 分钟"已过、仍为待就诊且无就诊记录的记录自动判为未到诊，避免取消率的分母被悄悄漏掉。
-
-> 取消率口径：`(未到诊 + 已取消) / (已就诊 + 未到诊 + 已取消)`。散客没有预约单，不进这个口径。
-
-想看实际点法 → [SYSTEM.md 第三节：5 分钟演示路线](SYSTEM.md#三建议的演示路线5-分钟讲完一条完整业务链)
-
-## 文件说明
-
-| 文件 | 说明 |
-| --- | --- |
-| `SYSTEM.md` | 系统演示操作指南（公网地址、账号、演示路线） |
-| `system/` | 系统源码（后端、前端、小程序、部署脚本）—— **以此为准**，与线上版本同步 |
-| `ADC-system-source.zip` | 源码打包下载（233 个文件，当前版本；不含密钥与构建产物） |
-| `MINIAPP-TRIAL.md` | 小程序体验版说明 |
-| `miniapp-shots/` | 小程序界面截图与体验版二维码 |
+- 演示环境当前仅「ADC 广州天河店」营业（其余 14 家门店档案保留、状态为停业），门诊时间 08:00–12:00、14:00–18:00。
+- 演示账号：员工端 `demo` / `123456`（登录后可在顶栏切换前台 / 牙医 / 总部三个演示视角，权限判定始终在服务端按票据执行）；牙医账号 `chenliqun` / `zhoumin` / `huangzhiyuan`（口令均 `123456`）；患者端小程序可「一键进入演示账号」。
+- 演示环境的短信验证码与演示账号是**演示开关**（`application.yml` 中 `adc.sms.demo-enabled` / `adc.wx.demo-enabled`），接入真实短信通道或正式上线时置为 `false`。
+- `application.yml` 内所有密钥均为占位符，真实密钥通过环境变量 / `.env` 注入，仓库不包含任何生产密钥。

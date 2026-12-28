@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Param;
 import com.adc.domain.model.TreatmentItem;
 
 /**
- * 治疗项目数据映射器。UC-02 用它判断资质要求，UC-03/UC-04 用它取价目快照。
+ * 治疗项目数据映射器。预约用它判断资质要求，就诊/结算用它取价目快照。
  */
 @Mapper
 public interface TreatmentItemMapper {

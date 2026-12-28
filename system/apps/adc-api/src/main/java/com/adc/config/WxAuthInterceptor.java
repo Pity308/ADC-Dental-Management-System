@@ -13,7 +13,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * <p>
  * 只做一件事：把 {@code Authorization: Bearer <票>} 验开，把 openid 放进请求属性。
  * 之后所有业务方法都从属性里取 openid，<b>再也看不到任何前端传来的患者编号</b>，
- * 从结构上堵死“改一个数字看别人预约”这条路（报告 6.12）。
+ * 从结构上堵死“改一个数字看别人预约”这条路。
  */
 @Component
 public class WxAuthInterceptor implements HandlerInterceptor {

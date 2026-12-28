@@ -22,7 +22,7 @@ public class ApiException extends RuntimeException {
         return new ApiException(404, "NOT_FOUND", message);
     }
 
-    /** 越权：患者 A 想动患者 B 的预约（UC-10 鉴权约束）。 */
+    /** 越权：患者 A 想动患者 B 的预约（鉴权约束）。 */
     public static ApiException forbidden(String message) {
         return new ApiException(403, "FORBIDDEN", message);
     }

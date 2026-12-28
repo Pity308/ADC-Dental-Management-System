@@ -4,11 +4,11 @@ import { useRoute } from 'vue-router'
 import { api, type DentistCard } from '../api'
 
 /**
- * UC-02 选牙医 · 对外名片的员工端视图。
+ * 选牙医 · 对外名片的员工端视图。
  *
  * 患者在小程序里看到的就是这份数据：头像、职称、学历、擅长、接诊量与简介。
  * 这里把它放到总部工作台，方便核对"患者看到的到底是哪一版"；
- * 证书编号、资质有效期等管理口径字段仍留在 UC-06 资质维护页，不在本页出现。
+ * 证书编号、资质有效期等管理口径字段仍留在资质维护页，不在本页出现。
  */
 const cards = ref<DentistCard[]>([])
 const current = ref<DentistCard | null>(null)
@@ -18,8 +18,8 @@ const loading = ref(true)
 /** 同一个页面挂在前台与总部两个入口，副标题按入口换说法。 */
 const route = useRoute()
 const sub = computed(() => route.meta.ws === 'reception'
-  ? 'UC-02 · 电话 / 到店预约时帮患者挑医生 · 与小程序展示同一份数据'
-  : 'UC-02 · 患者在小程序选医生时看到的就是这份内容 · 累计挂号 = 上线前台账 + 系统实时统计')
+  ? '电话 / 到店预约时帮患者挑医生 · 与小程序展示同一份数据'
+  : '患者在小程序选医生时看到的就是这份内容 · 累计挂号 = 上线前台账 + 系统实时统计')
 
 onMounted(async () => {
   try {

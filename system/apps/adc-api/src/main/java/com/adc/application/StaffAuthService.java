@@ -12,7 +12,7 @@ import com.adc.web.dto.StaffLoginResult;
 import com.adc.web.dto.StaffProfile;
 
 /**
- * 员工登录（报告 6.12 / 6.16 的账号口径）。
+ * 员工登录。
  * <p>
  * 三条边界：
  * <ul>

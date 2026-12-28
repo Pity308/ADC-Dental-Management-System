@@ -4,7 +4,7 @@ import { api, ApiError, type Allergen, type Patient } from '../api'
 import { http } from '../api/http'
 import EmptyState from '../components/EmptyState.vue'
 
-/** 过敏症逐项登记：报告 6.13 明确“不得只填‘有’”，所以这里只允许从字典里挑。 */
+/** 过敏症逐项登记：明确“不得只填‘有’”，所以这里只允许从字典里挑。 */
 interface AllergyRow {
   allergenId: number | null
   severity: string
@@ -124,7 +124,7 @@ function severityTag(s: string) {
 <template>
   <div class="page-head">
     <h2>患者建档</h2>
-    <span class="sub">UC-01 · 主执行者：前台接待员 · 档案全连锁共享，换店不重建</span>
+    <span class="sub">主执行者：前台接待员 · 档案全连锁共享，换店不重建</span>
   </div>
 
   <div v-if="err" class="notice error">{{ err }}</div>
@@ -189,7 +189,7 @@ function severityTag(s: string) {
       <div v-if="current" class="card">
         <div class="card-title">
           {{ current.fullName }} · 过敏与紧急联系人
-          <span class="hint">报告 UC-03 规则 5：过敏清单在就诊界面必须可见</span>
+          <span class="hint">过敏清单在就诊界面必须可见</span>
         </div>
         <div v-if="!current.allergies?.length" class="notice ok" style="margin-bottom: 10px">
           未登记过敏症（空清单 ≠ 填了一条“有”）
@@ -215,9 +215,9 @@ function severityTag(s: string) {
         </div>
       </div>
 
-      <!-- 左栏底部：把 UC-01 的硬规则摊在这里，前台不用翻文档 -->
+      <!-- 左栏底部：把硬规则摊在这里，前台不用翻文档 -->
       <div class="card">
-        <div class="card-title">建档要点<span class="hint">UC-01 的四条硬规则</span></div>
+        <div class="card-title">建档要点<span class="hint">四条硬规则</span></div>
         <ul class="tips">
           <li><b>先查后建</b>：按手机号查重，命中就复用原档案，不新建第二份。</li>
           <li><b>过敏症逐项登记</b>：必须选具体过敏源与严重程度，不允许只填「有」。</li>

@@ -14,12 +14,12 @@ import com.adc.application.dto.DentistQualificationRow;
 import com.adc.application.dto.QualificationOption;
 
 /**
- * 组织与人员相关的查询与维护（UC-06 / UC-07）。
+ * 组织与人员相关的查询与维护。
  * <p>
  * 单独放一个映射器，是为了让 PatientMapper / AppointmentMapper 只关心自己的聚合，
  * 不因为“首页要一个牙医下拉框”而膨胀。
  * <p>
- * UC-06 的三张表是「值表 + 关联表 + 子类表」的典型组合：
+ * 这三张表是「值表 + 关联表 + 子类表」的典型组合：
  * qualification 是值表（可授哪些资质），dentist_qualification / dentist_clinic 是两张
  * 带属性的关联表，dentist 是 employee 的子类表（主键即外键）。所以这里既有对值表的读，
  * 也有对两张关联表的增删——没有一处需要新建实体。
@@ -42,7 +42,7 @@ public interface DirectoryMapper {
     /** 关闭诊所前校验：该诊所未来还有多少条有效预约。 */
     int countFutureAppointments(@Param("clinicId") Integer clinicId, @Param("now") LocalDateTime now);
 
-    // ---------------- UC-06 牙医资质档案 ----------------
+    // ---------------- 牙医资质档案 ----------------
 
     /** 资质字典（值表），供“授予资质”下拉使用。 */
     List<QualificationOption> findQualifications();
@@ -83,7 +83,7 @@ public interface DirectoryMapper {
     /**
      * 撤销资质前校验：该牙医还有多少条未来预约涉及“需要这项资质”的治疗项目。
      * <p>
-     * 这条把 UC-06 与 UC-02 接了起来：预约时按资质匹配牙医，撤销资质时就必须承担
+     * 这条把资质与预约接了起来：预约时按资质匹配牙医，撤销资质时就必须承担
      * 已经匹配上的那些预约，否则到诊当天牙医没有操作资格，是医疗事故级别的漏洞。
      */
     int countFutureAppointmentsByQualification(@Param("employeeId") Integer employeeId,

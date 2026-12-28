@@ -13,7 +13,7 @@ import com.adc.domain.model.BusyInterval;
 import com.adc.domain.model.DentistShift;
 
 /**
- * 预约与排班的数据映射器（UC-02 / UC-05 共用）。
+ * 预约与排班的数据映射器（共用）。
  * <p>
  * 排班与已占区间都是只读查询；预约为写入。业务判断一律不在这里做。
  */
@@ -65,7 +65,7 @@ public interface AppointmentMapper {
     Appointment findById(@Param("appointmentId") Integer appointmentId);
 
     /**
-     * 逾期仍停在“待就诊”的预约（UC-05 后台批处理的判定依据）。
+     * 逾期仍停在“待就诊”的预约（后台批处理的判定依据）。
      * <p>
      * 判定用 {@code 预约时间 + 预计时长 + 宽限 < now}，而不是只比预约时间：
      * 一位 10:00 开始、预计 60 分钟的患者，10:30 就被判未到诊是错的。
@@ -76,17 +76,17 @@ public interface AppointmentMapper {
 
     Appointment findByNo(@Param("appointmentNo") String appointmentNo);
 
-    /** 患者近 N 天未到诊次数，用于 UC-02 规则 3 的提示（不阻断）。 */
+    /** 患者近 N 天未到诊次数，用于未到诊提示（不阻断）。 */
     int countNoShowSince(@Param("patientId") Integer patientId,
                          @Param("since") LocalDateTime since);
 
-    /** UC-05 状态改写。 */
+    /** 状态改写。 */
     int updateStatus(@Param("appointmentId") Integer appointmentId,
                      @Param("status") String status,
                      @Param("cancelReason") String cancelReason);
 
     /**
-     * 患者本人的预约（UC-10 第 7 步“查看自己的预约”）。
+     * 患者本人的预约（“查看自己的预约”）。
      * <p>
      * 只按 patient_id 过滤，不接收前端传入的任意条件；调用方必须已经用 openid 换出 patientId。
      */

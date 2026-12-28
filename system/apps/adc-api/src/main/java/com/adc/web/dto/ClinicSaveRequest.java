@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * UC-07 新建 / 修改诊所的入参。
+ * 新建 / 修改诊所的入参。
  * <p>
  * {@code clinicCode} 只在新建时生效；修改时忽略（代码已写进历史业务单号）。
  */

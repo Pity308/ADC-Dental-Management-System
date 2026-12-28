@@ -1,13 +1,13 @@
-"""UC-06 / UC-07 档案维护冒烟测试（无第三方依赖）。
+"""档案维护冒烟测试（无第三方依赖）。
 
 跑之前先启动后端：http://127.0.0.1:8080
 
 覆盖两个“中权重”用例的写操作与它们的下游约束：
-  UC-06  授资质、重复授予拒绝、撤销资质、改执业证书编号撞号拒绝、
+  授资质、重复授予拒绝、撤销资质、改执业证书编号撞号拒绝、
          登记执业点、主执业点唯一、撤销有未来预约的执业点被拒
-  UC-07  新建诊所、代码重复拒绝、代码格式校验、修改诊所（含主管/邮箱/面积）、
+  新建诊所、代码重复拒绝、代码格式校验、修改诊所（含主管/邮箱/面积）、
          关闭有未来预约的诊所被拒
-  权限   前台与牙医调用写接口一律 403
+  权限：前台与牙医调用写接口一律 403
 
 注意：脚本会写入并清理自己造的数据（新建的诊所、授给牙医 3 的资质），
 反复跑不会让档案越堆越多。
@@ -59,7 +59,7 @@ def login(username):
 
 
 print("=" * 78)
-print("UC-06 / UC-07 档案维护冒烟测试")
+print("档案维护冒烟测试")
 print("=" * 78)
 
 admin = login("zhengwei")
@@ -76,7 +76,7 @@ check("牙医新建诊所被拒 403", st, 403)
 st, _ = call("GET", "/api/qualifications", token=reception)
 check("前台读资质字典被拒 403", st, 403)
 
-# ---------- UC-06 读 ----------
+# ---------- 读 ----------
 st, quals = call("GET", "/api/qualifications", token=admin)
 check("资质字典可读", st, 200)
 # V2 种子 3 项 + V3 补的“口腔修复专项”= 4 项
@@ -86,7 +86,7 @@ st, dqs = call("GET", "/api/dentists/2/qualifications", token=admin)
 check("牙医 2 资质明细可读", st, 200)
 before = {(r["qualificationId"]) for r in dqs}
 
-# ---------- UC-06 授予资质 ----------
+# ---------- 授予资质 ----------
 st, dqs = call("POST", "/api/dentists/2/qualifications",
                {"qualificationId": 2, "obtainDate": "2021-06-01", "certificateNo": "Q-TEST-0001"}, token=admin)
 check("授予“口腔种植专项培训”", st, (200, 201))
@@ -108,7 +108,7 @@ st, _ = call("POST", "/api/dentists/999/qualifications",
              {"qualificationId": 2, "obtainDate": "2021-06-01"}, token=admin)
 check("牙医不存在 404", st, 404)
 
-# ---------- UC-06 撤销资质 ----------
+# ---------- 撤销资质 ----------
 st, dqs = call("DELETE", "/api/dentists/2/qualifications/2", token=admin)
 check("撤销刚授予的资质", st, 200)
 check("资质条数复原", len(dqs) if isinstance(dqs, list) else -1, len(before))
@@ -127,7 +127,7 @@ check("剩余资质 1 项", len(dqs) if isinstance(dqs, list) else -1, 1)
 call("POST", "/api/dentists/1/qualifications",
      {"qualificationId": 2, "obtainDate": "2019-05-16", "certificateNo": "Q-2019-0233"}, token=admin)
 
-# ---------- UC-06 改基本信息 ----------
+# ---------- 改基本信息 ----------
 st, prof = call("PUT", "/api/dentists/2",
                 {"licenseNo": "GD-DEN-2014-0001", "specialty": "牙体牙髓", "title": "主治医师"}, token=admin)
 check("执业证书编号撞号被拒 422", st, 422)
@@ -141,7 +141,7 @@ check("职称已更新", prof.get("title") if isinstance(prof, dict) else None, 
 call("PUT", "/api/dentists/2",
      {"licenseNo": "GD-DEN-2016-0142", "specialty": "牙体牙髓", "title": "主治医师"}, token=admin)
 
-# ---------- UC-06 执业点 ----------
+# ---------- 执业点 ----------
 st, rows = call("GET", "/api/dentists/2/clinics", token=admin)
 check("牙医 2 执业点可读", st, 200)
 primary_before = [r["clinicId"] for r in rows if r["primary"]]
@@ -170,7 +170,7 @@ for cid in primary_before:
 st, body = call("DELETE", "/api/dentists/1/clinics/1", token=admin)
 check("撤销有未来预约的执业点 422", st, 422)
 
-# ---------- UC-07 新建/修改诊所 ----------
+# ---------- 新建/修改诊所 ----------
 # 诊所没有物理删除接口（历史单据会失去主数据），所以脚本用固定代码；
 # 重复跑时若代码已存在，就退回到“取已有档案继续测修改”，保证可反复执行。
 st, clinic = call("POST", "/api/clinics", {

@@ -249,7 +249,7 @@ const cityText = computed(() => Array.from(new Set(openClinics.value.map((c) => 
         <div class="ftr-right">
           <p>预约电话 <b>020-8888 6688</b></p>
           <p>门诊时间 08:00–12:00、14:00–18:00（节假日不休，午间 12:00–14:00 休息）</p>
-          <p class="cp">© {{ year }} ADC Dental. 课程演示项目，非真实医疗机构。</p>
+          <p class="cp">© {{ year }} ADC Dental. 演示环境，非真实医疗机构。</p>
         </div>
       </div>
     </footer>

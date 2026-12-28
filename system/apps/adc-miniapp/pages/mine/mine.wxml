@@ -129,14 +129,14 @@
     </view>
   </block>
 
-  <!-- 演示入口：课程演示用，不走微信授权，直接进演示档案 -->
+  <!-- 演示入口：演示用，不走微信授权，直接进演示档案 -->
   <view class="card demo-card">
     <view class="demo-head">
       <text class="demo-title">演示账号</text>
       <text class="demo-flag">DEMO</text>
     </view>
     <view class="demo-desc">
-      课程演示专用：点一下直接进入预置的患者档案，不用填姓名手机号，也不用微信授权。
+      演示专用：点一下直接进入预置的患者档案，不用填姓名手机号，也不用微信授权。
       首页、预约、账单三个 tab 都有内容，方便一次讲完整条流程。
     </view>
     <view class="demo-btn {{demoBusy ? 'busy' : ''}}" bindtap="demoLogin">

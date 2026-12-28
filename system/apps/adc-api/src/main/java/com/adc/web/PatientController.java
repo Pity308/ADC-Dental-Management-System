@@ -26,12 +26,12 @@ import com.adc.web.dto.PatientCreateRequest;
 import jakarta.validation.Valid;
 
 /**
- * UC-01 患者档案的边界类。
+ * 患者档案的边界类。
  * <p>
  * 只做三件事：取出入参、调用控制类、把结果转成 HTTP。所有业务判断都在控制类与领域对象里。
  * <p>
  * 权限：查档三端都要（牙医要核对过敏史），但<b>建档只给前台</b>——
- * 报告 UC-01 的主执行者就是前台接待员，牙医顺手建一份档会让查重口径失控。
+ * 建档的主执行者就是前台接待员，牙医顺手建一份档会让查重口径失控。
  */
 @RequireRole({UserAccount.ROLE_RECEPTIONIST, UserAccount.ROLE_DENTIST, UserAccount.ROLE_ADMIN})
 @RestController
@@ -62,7 +62,7 @@ public class PatientController {
         return registration.load(id);
     }
 
-    /** 前台按电话调取档案：UC-02 基本路径第 1 步。 */
+    /** 前台按电话调取档案：基本路径第 1 步。 */
     @GetMapping("/patients")
     public List<Patient> byPhone(@RequestParam String phone) {
         String p = phone.trim();
@@ -77,7 +77,7 @@ public class PatientController {
      * 患者就诊记录（含诊断、治疗明细、金额）。
      *
      * <p>权限按需求收窄：<b>只有接诊牙医与患者本人</b>能看。患者本人走 /api/wx/visits，
-     * 这里只放 DENTIST 与 ADMIN（总部在课程演示里需要演示这条链路）。
+     * 这里只放 DENTIST 与 ADMIN（总部需要演示这条链路）。
      * 前台即使能查档案，也不给看病史——前台要的是"谁来、什么时候来"，不是"他得了什么病"。
      */
     @RequireRole({UserAccount.ROLE_DENTIST, UserAccount.ROLE_ADMIN})

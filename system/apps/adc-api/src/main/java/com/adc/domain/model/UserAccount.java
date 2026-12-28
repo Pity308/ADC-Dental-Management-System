@@ -3,7 +3,7 @@ package com.adc.domain.model;
 import java.time.LocalDateTime;
 
 /**
- * 员工账号（报告 6.16 技术支撑表 user_account）。
+ * 员工账号。
  * <p>
  * 它不是业务概念（employee 才是），所以没有放进分析类图，只在登录与审计里出现。
  * 这个类只在服务端流转，<b>不会被序列化给前端</b>——passwordHash 一旦出网就等于泄露。

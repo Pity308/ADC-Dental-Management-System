@@ -33,7 +33,7 @@ import com.adc.infrastructure.persistence.TreatmentItemMapper;
 import com.adc.web.dto.AppointmentCreateRequest;
 
 /**
- * UC-02 受理预约的控制类（报告 6.11）。
+ * 受理预约的控制类。
  * <p>
  * 两个入口对应规约的基本路径：
  * <ul>
@@ -46,7 +46,7 @@ import com.adc.web.dto.AppointmentCreateRequest;
 @Service
 public class AppointmentService {
 
-    /** 报告 UC-02 规则 2：以 30 分钟为一个时段。 */
+    /** 预约粒度：30 分钟为一个时段。 */
     private static final int SLOT_MINUTES = 30;
 
     /** 可预约窗口：从当天起至下个月同一天（滚动窗口，12/2 登录则到 1/2）。 */
@@ -138,7 +138,7 @@ public class AppointmentService {
 
         Patient patient = patients.findById(req.patientId());
         if (patient == null) {
-            throw ApiException.notFound("患者不存在，请先执行 UC-01 建档");
+            throw ApiException.notFound("患者不存在，请先执行建档");
         }
         Clinic clinic = clinics.findById(req.clinicId());
         if (clinic == null) {
@@ -193,13 +193,13 @@ public class AppointmentService {
     }
 
     // ------------------------------------------------------------------
-    // UC-05 记录就诊状态：预约状态的唯一改写入口
+    // 记录就诊状态：预约状态的唯一改写入口
     // ------------------------------------------------------------------
 
     /**
      * 改写预约状态。
      * <p>
-     * 三种动作对应取消率口径（报告 UC-02 规则 6）：已就诊只进分母，
+     * 三种动作对应取消率口径：已就诊只进分母，
      * 未到诊与已取消同时进分子，所以动作必须由前台显式指定，不能由系统猜。
      *
      * @param action 已就诊 / 未到诊 / 已取消
@@ -213,7 +213,7 @@ public class AppointmentService {
             case Appointment.NO_SHOW  -> ap.markNoShow();
             case Appointment.CANCELLED -> ap.cancel(cancelReason, LocalDateTime.now());
             default -> throw ApiException.badRequest(
-                    "未知的状态动作：" + action + "（只能是 已就诊 / 未到诊 / 已取消）");
+                    "未知的状态动作：" + action + "（只能是已就诊 / 未到诊 / 已取消）");
         }
         appointments.updateStatus(ap.getAppointmentId(), ap.getStatus(), ap.getCancelReason());
         audit.record("状态改写", "appointment", ap.getAppointmentId(),
@@ -223,14 +223,14 @@ public class AppointmentService {
     }
 
     /**
-     * UC-05 的后台批处理：逾期未到诊判定（报告图 14 说明——“不占窗体，由时间触发”）。
+     * 后台批处理：逾期未到诊判定。
      *
      * <p>为什么必须有：取消率的分母是“已就诊＋未到诊＋已取消”。患者没来、前台又忘了点，
      * 这条预约就永远停在“待就诊”，既不算就诊也不算未到诊，等于从统计里消失——
      * 取消率会被人为压低，激励基金的核算跟着失真。所以要有一次“过期即判未到诊”的批量兜底。
      *
      * <p>判定条件：{@code 预约时间 + 预计时长 + 宽限 < 现在}，仍在“待就诊”，且没有就诊记录
-     * （有就诊记录的走 UC-05 的“已就诊”）。宽限默认 15 分钟，给迟到与收银台操作留余量。
+     * （有就诊记录的走“已就诊”）。宽限默认 15 分钟，给迟到与收银台操作留余量。
      */
     @Transactional
     public SweepResult markOverdueAsNoShow(Integer clinicId, int graceMinutes) {
@@ -277,7 +277,7 @@ public class AppointmentService {
     }
 
     /**
-     * 患者近 90 天未到诊次数（UC-10 扩展 7b 的判定依据）。
+     * 患者近 90 天未到诊次数（判定依据）。
      * <p>
      * 前台侧只提示不阻断，小程序侧要阻断自助预约——同一个计数，两种处置，
      * 所以这里只给次数，怎么处置由调用方决定。
@@ -299,7 +299,7 @@ public class AppointmentService {
     // ------------------------------------------------------------------
 
     /**
-     * 单号 = 诊所代码 + 日期 + 四位流水（报告 UC-02 规则 1）。
+     * 单号 = 诊所代码 + 日期 + 四位流水（单号规则）。
      * 事务级咨询锁让同一诊所同一天串行取号，唯一约束是最后一道保险。
      */
     private String nextAppointmentNo(String clinicCode, LocalDate date) {

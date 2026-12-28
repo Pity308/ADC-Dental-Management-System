@@ -3,7 +3,7 @@ import { session, restore, workspacesOf } from './stores/session'
 import { auth } from './api/http'
 
 /**
- * 路由即“工作台 → 业务域 → 窗体”的两级导航（报告 6.13 图 14）。
+ * 路由即“工作台 → 业务域 → 窗体”的两级导航。
  * 用 hash 模式：员工端最终由 nginx 托管静态文件，hash 不需要服务端 history 回退配置，
  * 少一个上线时的坑。
  *

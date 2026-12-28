@@ -32,7 +32,7 @@ const channels = ref<ChannelRow[]>([])
 const loading = ref(false)
 const err = ref('')
 
-/** 审计日志：报告 6.10 只要求“事后查得到”，不占窗体，作为本页底部的只读区。 */
+/** 审计日志：只要求“事后查得到”，不占窗体，作为本页底部的只读区。 */
 const auditRows = ref<AuditLogRow[]>([])
 const auditEntity = ref('')
 const auditLoading = ref(false)
@@ -160,7 +160,7 @@ function roleLabel(r: string) {
 <template>
   <div class="page-head">
     <h2>经营报表</h2>
-    <span class="sub">UC-09 · 只读 · 取消率口径：分子＝未到诊＋已取消，分母＝已就诊＋未到诊＋已取消</span>
+    <span class="sub">只读 · 取消率口径：分子＝未到诊＋已取消，分母＝已就诊＋未到诊＋已取消</span>
   </div>
 
   <div v-if="err" class="notice error">{{ err }}</div>

@@ -5,10 +5,10 @@ import { api, type Appointment, type Clinic } from '../api'
 import EmptyState from '../components/EmptyState.vue'
 
 /**
- * 时间表（UC-02 的可视化视图）。
+ * 时间表（可视化视图）。
  *
  * 两种看法：
- *   周视图 —— 7 列 × 半小时刻度的排班表，一条预约就是一块，颜色按牙医区分；
+ * 周视图 —— 7 列 × 半小时刻度的排班表，一条预约就是一块，颜色按牙医区分；
  *   30 天热力 —— 横轴 30 天、纵轴时段，格子深浅 = 该时段预约人数，用来回答
  *   “哪几天、哪个时段最挤”。
  *

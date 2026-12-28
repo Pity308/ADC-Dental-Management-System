@@ -13,7 +13,7 @@ const err = ref('')
 const okMsg = ref('')
 const sweeping = ref(false)
 
-/** 取消原因：报告 UC-05 约束“取消须填原因”，所以放在行内输入而不是弹窗。 */
+/** 取消原因：“取消须填原因”，所以放在行内输入而不是弹窗。 */
 const cancelFor = ref<number | null>(null)
 const cancelReason = ref('')
 
@@ -75,7 +75,7 @@ function tagClass(s: string) {
 }
 
 /**
- * 批量判定逾期未到诊（UC-05）。
+ * 批量判定逾期未到诊。
  * 与每日 00:05 的定时任务同一套判定：预约结束时间 + 宽限 15 分钟仍为“待就诊”才判未到诊。
  * 前台刷页面时顺手补跑一次，避免当天到诊登记页看到一堆早该判掉的“待就诊”。
  */
@@ -106,7 +106,7 @@ async function sweep() {
 <template>
   <div class="page-head">
     <h2>到诊登记</h2>
-    <span class="sub">UC-05 · 预约状态的唯一改写入口 · 已就诊只进分母，未到诊与已取消进分子</span>
+    <span class="sub">预约状态的唯一改写入口 · 已就诊只进分母，未到诊与已取消进分子</span>
   </div>
 
   <div v-if="err" class="notice error">{{ err }}</div>

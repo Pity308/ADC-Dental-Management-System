@@ -1,0 +1,48 @@
+# 后端镜像：多阶段构建，最终只留 JRE + 一个 jar
+#
+# 为什么要多阶段：Maven 镜像约 500MB，JRE 约 250MB；把编译工具留在第一阶段，
+# 最终镜像里没有源码、没有 ~/.m2、没有 JDK，攻击面小一半。
+#
+# 构建上下文是仓库根（D:\ADC），所以在根目录执行：
+#   docker compose build api
+
+# ---------- 第一阶段：编译 ----------
+FROM maven:3.9-eclipse-temurin-21 AS build
+
+WORKDIR /src
+
+# 先只拷 pom，让依赖层单独缓存：改代码不会重下依赖
+COPY system/apps/adc-api/pom.xml ./
+RUN mvn -B -q dependency:resolve
+
+COPY system/apps/adc-api/src ./src
+RUN mvn -B -q -DskipTests package
+
+# ---------- 第二阶段：运行 ----------
+FROM eclipse-temurin:21-jre
+
+# 健康检查与排障要用 curl；顺手清掉 apt 缓存，别把 100MB 垃圾留在镜像里
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl tzdata \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
+ && echo "Asia/Shanghai" > /etc/timezone
+
+# 非 root 运行：容器被拿下时，攻击者拿到的只是个没有写权限的普通用户
+RUN groupadd -r adc && useradd -r -g adc -d /app -s /sbin/nologin adc
+
+WORKDIR /app
+COPY --from=build /src/target/adc-api-0.1.0.jar /app/app.jar
+RUN chown -R adc:adc /app
+USER adc
+
+EXPOSE 8080
+
+# 容器内固定 8080，映射到宿主由 compose 决定
+ENV SERVER_PORT=8080 \
+    JAVA_OPTS="-XX:MaxRAMPercentage=75 -Duser.timezone=Asia/Shanghai"
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
+  CMD curl -fsS http://127.0.0.1:8080/api/health || exit 1
+
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

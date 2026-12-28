@@ -16,7 +16,7 @@ const loading = ref(false)
 const dbOk = ref<boolean | null>(null)
 
 /**
- * 统一演示账号：课程演示用，写在这里比写在 PDF 里好找。上线前必须删掉这一块。
+ * 统一演示账号：演示用。上线前必须删掉这一块。
  *
  * 数据库里仍然只有一个真实账号（总部管理员 zhengwei），这里把入口收敛成 demo；
  * 登录后用顶栏的「演示身份」在三个视角之间切换，不用退出重登。
@@ -99,7 +99,7 @@ async function submit() {
         <p>FDI 牙位标记法 · 11–48 覆盖全口 32 颗恒牙</p>
       </div>
 
-      <p class="foot">系统分析与设计 · 课程设计实现</p>
+      <p class="foot">ADC 牙科连锁信息管理系统</p>
     </section>
 
     <section class="login-right">

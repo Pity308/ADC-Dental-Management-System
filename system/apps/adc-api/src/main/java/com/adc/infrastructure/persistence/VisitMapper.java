@@ -12,7 +12,7 @@ import com.adc.domain.model.Visit;
 import com.adc.domain.model.VisitTreatment;
 
 /**
- * 就诊数据映射器（UC-03）。
+ * 就诊数据映射器。
  */
 @Mapper
 public interface VisitMapper {
@@ -56,7 +56,7 @@ public interface VisitMapper {
                         @Param("chiefComplaint") String chiefComplaint,
                         @Param("diagnosis") String diagnosis);
 
-    /** 患者是否还有未结清的结算单（UC-04 规则 6 的提示依据）。 */
+    /** 患者是否还有未结清的结算单（未结清单提示依据）。 */
     int countUnsettledStatements(@Param("patientId") Integer patientId);
 
     LocalDate findArrivalDate(@Param("visitId") Integer visitId);

@@ -9,7 +9,7 @@ import { session, signOut, workspacesOf } from './stores/session'
 const route = useRoute()
 const router = useRouter()
 
-/** 三工作台：只显示当前角色能进的（报告 6.14 的第一道闸），真正的拒绝在服务端。 */
+/** 三工作台：只显示当前角色能进的，真正的拒绝在服务端。 */
 const allWorkspaces = [
   { key: 'reception', name: '前台收银台', entry: '/reception/patient' },
   { key: 'dentist', name: '牙医工作台', entry: '/dentist/visit' },
@@ -18,25 +18,25 @@ const allWorkspaces = [
 
 const navs: Record<string, { path: string; title: string; icon: string; hint: string }[]> = {
   reception: [
-    { path: '/reception/patient', title: '患者建档', icon: '👤', hint: 'UC-01' },
-    { path: '/reception/appointment', title: '预约登记', icon: '📅', hint: 'UC-02' },
+    { path: '/reception/patient', title: '患者建档', icon: '👤', hint: '建档' },
+    { path: '/reception/appointment', title: '预约登记', icon: '📅', hint: '预约' },
     { path: '/reception/schedule', title: '时间表', icon: '🗓️', hint: '视图' },
-    { path: '/reception/dentist', title: '牙医名片', icon: '🪪', hint: 'UC-02' },
-    { path: '/reception/arrival', title: '到诊登记', icon: '🪑', hint: 'UC-05' },
-    { path: '/reception/visits', title: '就诊流水', icon: '📄', hint: 'UC-04' },
-    { path: '/reception/statement', title: '结算与收款', icon: '💳', hint: 'UC-04' },
+    { path: '/reception/dentist', title: '牙医名片', icon: '🪪', hint: '预约' },
+    { path: '/reception/arrival', title: '到诊登记', icon: '🪑', hint: '到诊' },
+    { path: '/reception/visits', title: '就诊流水', icon: '📄', hint: '结算' },
+    { path: '/reception/statement', title: '结算与收款', icon: '💳', hint: '结算' },
   ],
   dentist: [
-    { path: '/dentist/visit', title: '到诊与治疗', icon: '🦷', hint: 'UC-03' },
+    { path: '/dentist/visit', title: '到诊与治疗', icon: '🦷', hint: '治疗' },
     { path: '/dentist/schedule', title: '我的预约', icon: '📋', hint: '未来 7 天' },
-    { path: '/dentist/records', title: '患者就诊记录', icon: '📖', hint: 'UC-03' },
+    { path: '/dentist/records', title: '患者就诊记录', icon: '📖', hint: '治疗' },
   ],
   hq: [
-    { path: '/hq/clinic', title: '诊所信息', icon: '🏥', hint: 'UC-07' },
-    { path: '/hq/qualification', title: '资质维护', icon: '📜', hint: 'UC-06' },
-    { path: '/hq/dentist', title: '牙医名片', icon: '🪪', hint: 'UC-02' },
-    { path: '/hq/quarter', title: '季度业绩', icon: '📈', hint: 'UC-08' },
-    { path: '/hq/operation', title: '经营报表', icon: '📊', hint: 'UC-09' },
+    { path: '/hq/clinic', title: '诊所信息', icon: '🏥', hint: '诊所' },
+    { path: '/hq/qualification', title: '资质维护', icon: '📜', hint: '资质' },
+    { path: '/hq/dentist', title: '牙医名片', icon: '🪪', hint: '预约' },
+    { path: '/hq/quarter', title: '季度业绩', icon: '📈', hint: '业绩' },
+    { path: '/hq/operation', title: '经营报表', icon: '📊', hint: '报表' },
   ],
 }
 
@@ -204,7 +204,7 @@ function switchDentist(id: number) {
 
       <div class="divider"></div>
       <div class="muted" style="padding: 0 10px; line-height: 1.7; font-size: 11.5px">
-        窗体划分依据报告 6.13 图 14：员工侧九个用例各对应一个窗体；UC-10 落在患者端小程序，不在本导航内。
+        窗体划分依据图 14：员工侧九个用例各对应一个窗体；患者端小程序，不在本导航内。
         <template v-if="session.profile?.roleCode === 'DENTIST'">
           牙医只看得到“到诊与治疗”，结算与总部报表由角色闸门挡住。
         </template>

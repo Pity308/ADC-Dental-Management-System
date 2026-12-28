@@ -3,11 +3,11 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { api, ApiError, type Clinic } from '../api'
 
 /**
- * UC-07 维护诊所信息。
+ * 维护诊所信息。
  *
- * 报告 UC-07 的字段清单是「地址、主管姓名、电话、邮箱、办公面积」，加上名称、城市、
+ * 字段清单是「地址、主管姓名、电话、邮箱、办公面积」，加上名称、城市、
  * 开业日期、诊椅数与营业状态，共十项。其中诊所代码只在新建时可填——它是业务单号的
- * 前缀（UC-02 的“诊所代码 + 日期 + 四位流水”），建档后改代码会让历史单号对不上账。
+ * 前缀（“诊所代码 + 日期 + 四位流水”），建档后改代码会让历史单号对不上账。
  *
  * 关闭营业状态仍走“未来预约”校验，与列表行内按钮同一口径，两条入口不能一松一紧。
  */
@@ -149,7 +149,7 @@ async function toggle(c: Clinic) {
 <template>
   <div class="page-head">
     <h2>诊所信息</h2>
-    <span class="sub">UC-07 · 主执行者：总部管理者 · 关闭诊所前必须校验未来预约（服务端拦）</span>
+    <span class="sub">主执行者：总部管理者 · 关闭诊所前必须校验未来预约（服务端拦）</span>
   </div>
 
   <div v-if="err" class="notice error">{{ err }}</div>
@@ -220,7 +220,7 @@ async function toggle(c: Clinic) {
       <div class="row" style="margin-bottom: 10px">
         <div class="field">
           <label>所在城市<span class="req">*</span></label>
-          <input v-model="form.city" placeholder="如 广州" />
+          <input v-model="form.city" placeholder="如广州" />
         </div>
         <div class="field" style="flex: 2">
           <label>详细地址</label>

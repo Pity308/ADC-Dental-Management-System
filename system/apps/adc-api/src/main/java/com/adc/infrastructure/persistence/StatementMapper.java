@@ -10,7 +10,7 @@ import com.adc.domain.model.Payment;
 import com.adc.domain.model.Statement;
 
 /**
- * 结算单与收款流水的数据映射器（UC-04）。
+ * 结算单与收款流水的数据映射器。
  */
 @Mapper
 public interface StatementMapper {

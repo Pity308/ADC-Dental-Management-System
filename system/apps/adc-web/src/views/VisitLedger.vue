@@ -52,7 +52,7 @@ onMounted(async () => {
 <template>
   <div class="page-head">
     <h2>就诊流水</h2>
-    <span class="sub">UC-04 · 只显示时间、患者、诊所与金额；诊断与治疗明细不在前台可见范围</span>
+    <span class="sub">只显示时间、患者、诊所与金额；诊断与治疗明细不在前台可见范围</span>
   </div>
 
   <div v-if="err" class="notice error">{{ err }}</div>

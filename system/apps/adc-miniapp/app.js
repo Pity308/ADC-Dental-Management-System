@@ -25,7 +25,7 @@ App({
       .then(function (r) {
         if (r && r.bound) return self.applyProfile(r)
 
-        // 课程演示：没有档案就直接落到预置患者，免去“填姓名手机号”这一步。
+        // 演示：没有档案就直接落到预置患者，免去“填姓名手机号”这一步。
         // 用户主动退出过（adc_demo_off）就尊重选择，不再自动进入。
         if (CONFIG.AUTO_DEMO === false || wx.getStorageSync('adc_demo_off') === '1') {
           return self.applyProfile(r)

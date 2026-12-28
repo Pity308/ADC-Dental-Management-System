@@ -5,7 +5,7 @@ import { auth } from '../api/http'
 /**
  * 会话状态。
  * <p>
- * 报告 6.14 说“把权限的第一道闸放在入口”：菜单按角色收窄、路由按角色拦截。
+ * 权限的第一道闸放在入口：菜单按角色收窄、路由按角色拦截。
  * 但这只是可用性——真正的拒绝在服务端（@RequireRole + 拦截器），
  * 前端藏起来的按钮，改个 URL 也调不通。
  * <p>
@@ -18,7 +18,7 @@ export const session = reactive({
   ready: false,
   /** 当前工作台，由角色决定，也可在允许范围内切换。 */
   workspace: 'reception' as 'reception' | 'dentist' | 'hq',
-  /** 课程演示：用统一账号登录后，顶栏切换的只是演示视角，服务端票据角色不变。 */
+  /** 演示：用统一账号登录后，顶栏切换的只是演示视角，服务端票据角色不变。 */
   demoMode: localStorage.getItem('adc_demo_mode') === '1',
   /** 牙医工作台：默认就是登录者本人。 */
   dentistId: 0,

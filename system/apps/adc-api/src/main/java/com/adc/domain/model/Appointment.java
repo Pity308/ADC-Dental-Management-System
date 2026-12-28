@@ -7,12 +7,12 @@ import com.adc.common.ApiException;
 import lombok.Data;
 
 /**
- * 预约聚合根（报告 6.5 分析类图中的「预约」）。
+ * 预约聚合根。
  * <p>
- * 状态改写规则（报告 UC-02 业务规则第 6 条）收在这个对象里，业务代码只能通过下列方法改状态；
+ * 状态改写规则收在这个对象里，业务代码只能通过下列方法改状态；
  * Lombok 生成的 {@code setStatus} 仅供 ORM 回填使用，控制类与边界类不得调用：
  * <ul>
- *   <li>“待就诊” → “已就诊” / “未到诊”：由 UC-05 触发；</li>
+ *   <li>“待就诊” → “已就诊” / “未到诊”：由到诊登记触发；</li>
  *   <li>“待就诊” → “已取消”：仅当当前时间早于预约时间。</li>
  * </ul>
  * 已就诊只进取消率的分母，未到诊与已取消同时进分子，所以三者绝不能混用。
@@ -37,7 +37,7 @@ public class Appointment {
     private LocalDateTime createdTime;
     private String cancelReason;
 
-    /** 就诊备注（报告 UC-02 字段列表中的可选项）。 */
+    /** 就诊备注。 */
     private String note;
 
     /** 治疗需求项目编号，来源 appointment_treatment；只用于呈现与资质校验。 */

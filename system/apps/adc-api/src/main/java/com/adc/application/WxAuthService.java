@@ -17,9 +17,9 @@ import org.springframework.stereotype.Service;
 import com.adc.common.ApiException;
 
 /**
- * 微信登录凭据换取 openid（UC-10 前置条件：已在小程序内完成微信授权）。
+ * 微信登录凭据换取 openid（前置条件：已在小程序内完成微信授权）。
  * <p>
- * 报告 6.12 的患者端鉴权约束：<b>openid 只能由服务端换取，不得由客户端传入</b>。
+ * 患者端鉴权约束：<b>openid 只能由服务端换取，不得由客户端传入</b>。
  * 因此小程序把 {@code wx.login()} 拿到的 code 送到这里，换成 openid 之后再签一张本系统的票；
  * 客户端从头到尾看不到也伪造不了别人的 openid。
  * <p>

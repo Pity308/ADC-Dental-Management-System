@@ -216,7 +216,7 @@ async function confirmVisit() {
   busy.value = true
   try {
     visit.value = await api.confirmVisit(visit.value.visitId)
-    okMsg.value = '就诊已确认，治疗行已冻结；接下来请前台执行 UC-04 生成结算单'
+    okMsg.value = '就诊已确认，治疗行已冻结；接下来请前台生成结算单'
     await loadPending()
   } catch (e) {
     err.value = e instanceof ApiError ? e.message : String(e)
@@ -233,7 +233,7 @@ function pickTooth(code: string) {
 <template>
   <div class="page-head">
     <h2>到诊与治疗</h2>
-    <span class="sub">UC-03 · 当前牙医：{{ session.dentistName }} · 单价来自目录、界面不可编辑</span>
+    <span class="sub">当前牙医：{{ session.dentistName }} · 单价来自目录、界面不可编辑</span>
   </div>
 
   <DentistSwitch @change="loadPending" />
@@ -279,7 +279,7 @@ function pickTooth(code: string) {
           </div>
           <div v-if="walkinSearched" style="margin-top: 10px">
             <div v-if="!walkinHits.length" class="notice warn">
-              没有档案 —— 请前台先做 UC-01 建档（散客同样需要档案，否则无法记录过敏史）
+              没有档案 —— 请前台先做建档（散客同样需要档案，否则无法记录过敏史）
             </div>
             <table v-else class="data">
               <tbody>
@@ -319,7 +319,7 @@ function pickTooth(code: string) {
 
           <div v-if="patient?.allergies?.length" class="notice warn">
             过敏史：<b>{{ patient.allergies.map((a) => a.allergenName + '（' + a.severity + '）').join('、') }}</b>
-            —— 选择含相同材料的项目会被拦下（报告 UC-03 规则 5）
+            —— 选择含相同材料的项目会被拦下
           </div>
           <div v-else class="notice ok" style="font-size: 12.5px">该患者未登记过敏症</div>
 
@@ -423,7 +423,7 @@ function pickTooth(code: string) {
         <div v-if="!visit.completed" class="card">
           <div class="card-title">确认就诊<span class="hint">确认后治疗行冻结，更正只能红冲</span></div>
           <div class="notice info" style="font-size: 12.5px">
-            预约状态不在这里改 —— 报告要求“已就诊”只能由 UC-05 写，保证唯一改写入口。
+            预约状态不在这里改 —— 要求“已就诊”只能由到诊登记写，保证唯一改写入口。
           </div>
           <button class="btn primary" :disabled="busy || !visit.treatments.length" @click="confirmVisit">
             确认本次就诊
@@ -473,7 +473,7 @@ function pickTooth(code: string) {
 
       <div class="hist-warn">
         <b>演示说明</b>：真实系统中，就诊记录<b>仅患者本人与其接诊牙医</b>可见，
-        前台与总部都无权查看。此处为课程演示而临时放开；上线前应关闭这个入口，
+        前台与总部都无权查看。此处为演示而临时放开；上线前应关闭这个入口，
         或改为"仅当该患者由当前医生接诊过"才可查看。
       </div>
 

@@ -11,11 +11,11 @@ import com.adc.common.ApiException;
 import lombok.Data;
 
 /**
- * 结算单（报告 6.5 分析类图中的「结算单」聚合根）。
+ * 结算单。
  * <p>
- * 状态迁移只在聚合内部完成（报告 UC-04 业务规则 3、5）：
+ * 状态迁移只在聚合内部完成：
  * <pre>
- *   已出具 --收款--> 待支付 --收足--> 已结算
+ * 已出具 --收款--> 待支付 --收足--> 已结算
  *      \--红冲--> 已红冲（同时生成一张金额为负的红字单）
  * </pre>
  * 总额恒等于各结算行小计之和，价格来自治疗行快照，不接受任何手工输入。
@@ -59,7 +59,7 @@ public class Statement {
     /** 结算行：来源是本次就诊的治疗行快照，不单独建表。 */
     private List<StatementLine> lines = new ArrayList<>();
 
-    /** 结算行（报告 UC-04 字段列表：治疗名称 + 数量 + 单价 + 小计）。 */
+    /** 结算行（治疗名称 + 数量 + 单价 + 小计）。 */
     public record StatementLine(String itemName, String toothCode, BigDecimal quantity,
                                 BigDecimal unitPrice, BigDecimal subtotal) {
     }
@@ -80,7 +80,7 @@ public class Statement {
     /**
      * 记一笔收款并推进状态。
      * <p>
-     * 报告 UC-04 规则 5：收款进度落在“已收金额”上，只有累计实收等于应付总额才推进到“已结算”，
+     *：收款进度落在“已收金额”上，只有累计实收等于应付总额才推进到“已结算”，
      * 差额未清仍停在“待支付”，前台不得手工改写状态。
      */
     public void applyPayment(BigDecimal amount, String method, LocalDateTime paidAt) {
@@ -107,7 +107,7 @@ public class Statement {
     /**
      * 红冲：原单置为“已红冲”，红字单由服务层生成并指回本单。
      *
-     * <p>报告图 10 的状态机给的是 <b>已结算 $\rightarrow$ 已红冲</b>：已经收过钱的单子
+     * <p>状态机给的是 <b>已结算 $\rightarrow$ 已红冲</b>：已经收过钱的单子
      * 要更正，只能开一张负额红字单把它冲掉，而不是把状态改回“待支付”。
      * 所以这里<b>不</b>拦“已结算”——原先拦它的那句“需先退款”是错的：
      * 退款本身就是红冲的一部分（服务层会同时写一条负额退款流水），

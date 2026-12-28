@@ -91,13 +91,13 @@ onMounted(loadPatients)
 <template>
   <div class="page-head">
     <h2>患者就诊记录</h2>
-    <span class="sub">UC-03 · 只看得到我自己接诊过的患者；处方与病史不对外共享</span>
+    <span class="sub">只看得到我自己接诊过的患者；处方与病史不对外共享</span>
   </div>
 
   <DentistSwitch @change="loadPatients" />
 
   <div class="demo-note">
-    <b>演示说明</b>：本页仅用于课程演示。真实系统中，<b>患者就诊记录只有患者本人与其接诊牙医</b>可见，
+    <b>演示说明</b>：本页仅用于演示。真实系统中，<b>患者就诊记录只有患者本人与其接诊牙医</b>可见，
     前台、总部及其他医生都无权查看；且牙医只能看到自己接诊过的患者，不做全院检索。
   </div>
 

@@ -37,7 +37,7 @@ import com.adc.web.dto.WxMeResult;
 import jakarta.validation.Valid;
 
 /**
- * UC-10 患者端边界类：小程序唯一能调的入口。
+ * 患者端边界类：小程序唯一能调的入口。
  * <p>
  * 除 {@code /api/wx/login} 外，所有方法都依赖拦截器塞进来的 openid，
  * 方法签名里没有 patientId，也就没有“传谁的编号”这个口子。

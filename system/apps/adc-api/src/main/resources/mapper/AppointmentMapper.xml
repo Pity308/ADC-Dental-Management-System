@@ -25,7 +25,7 @@
 
     <!--
       资质匹配：治疗项目要求的资质必须被该牙医持有。
-      报告 UC-02 规则 5——“无资质匹配时系统不给出该牙医”，所以这里是过滤而非提示。
+      无资质匹配时系统不给出该牙医，所以这里是过滤而非提示。
       注意：PostgreSQL 会把未加引号的别名折成小写，因此这里一律用 resultMap 显式映射。
     -->
     <resultMap id="shiftMap" type="com.adc.domain.model.DentistShift">
@@ -161,7 +161,7 @@
     </select>
 
     <!--
-      UC-05 后台批处理：逾期未到诊的候选集。
+      后台批处理：逾期未到诊的候选集。
       条件里带 expected_minutes，是因为“迟到”不等于“没来”：预计 60 分钟的预约，
       开始后 30 分钟仍在治疗中，不能判未到诊。宽限由服务层传入，默认 15 分钟。
     -->
@@ -196,7 +196,7 @@
           AND appointment_time &gt;= #{since}
     </select>
 
-    <!-- UC-10 我的预约：只按患者过滤，含即将到来的与刚过去的，按时间正序 -->
+    <!-- 我的预约：只按患者过滤，含即将到来的与刚过去的，按时间正序 -->
     <select id="findByPatient" resultMap="appointmentMap">
         SELECT <include refid="joinCols"/>
         FROM appointment a

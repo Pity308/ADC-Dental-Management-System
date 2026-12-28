@@ -18,7 +18,7 @@ import com.adc.common.ApiException;
  * <p>
  * 为什么不用 JWT：这里只需要“谁在调用”这一个声明，引一个 JWT 库不划算。
  * 票里只有 openid 与到期时间，签名用服务端密钥，客户端改一个字节就失效——
- * 这正好满足报告 6.12 那句“权限必须在服务端按我是谁判定，而不是按你报了谁判定”。
+ * 这满足“权限必须在服务端按我是谁判定，而不是按你报了谁判定”。
  */
 @Service
 public class WxTokenService {

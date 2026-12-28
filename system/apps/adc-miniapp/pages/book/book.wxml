@@ -16,7 +16,7 @@
     <view class="err-retry" bindtap="retry">点此重试</view>
   </view>
 
-  <!-- 未绑定：按报告 UC-10 的前置条件，先实名建档 -->
+  <!-- 未绑定：前置条件，先实名建档 -->
   <view wx:if="{{!bound && !loadingBind}}" class="card">
     <view class="card-title">先完善就诊档案</view>
     <view class="hint">自助预约需要实名档案：姓名、性别、出生日期、手机号。过敏史由前台在到诊时补录，这里不填——避免自己填错反而误导医生。</view>

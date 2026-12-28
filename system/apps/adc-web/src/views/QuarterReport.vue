@@ -73,7 +73,7 @@ function money(v: number) {
 <template>
   <div class="page-head">
     <h2>季度业绩</h2>
-    <span class="sub">UC-08 · 只读报表 · 激励基金按净利润 10% 试算</span>
+    <span class="sub">只读报表 · 激励基金按净利润 10% 试算</span>
   </div>
 
   <div v-if="err" class="notice error">{{ err }}</div>

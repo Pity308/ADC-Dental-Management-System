@@ -35,7 +35,7 @@ import com.adc.web.dto.AppointmentCreateRequest;
 import jakarta.validation.Valid;
 
 /**
- * UC-02 受理预约的边界类。
+ * 受理预约的边界类。
  * <p>
  * 前端的操作顺序就是规约的基本路径：先查可约时段，再提交预约。
  * <p>
@@ -43,7 +43,7 @@ import jakarta.validation.Valid;
  * <ul>
  *   <li>代客下单、改写状态 —— 收银台的活，只给前台与总部；</li>
  *   <li>读预约列表 —— 牙医工作台要看“今日待就诊”，也放行，但<b>只能看自己</b>，
- *       这一点在方法体里强制覆盖 employeeId，不靠前端自觉；</li>
+ * 这一点在方法体里强制覆盖 employeeId，不靠前端自觉；</li>
  *   <li>可约时段与项目价目 —— 单独放行，小程序要用，患者也本来就该看见。</li>
  * </ul>
  */
@@ -108,7 +108,7 @@ public class AppointmentController {
             @RequestParam(required = false) Integer employeeId,
             @RequestAttribute(StaffAuthInterceptor.PRINCIPAL_ATTR) StaffPrincipal principal) {
         // 牙医：一律用票里的编号，前端传什么都不作数；
-        // 总部：允许显式指定看哪位医生（课程演示时用 demo 账号切换视角，票据仍是 ADMIN，
+        // 总部：允许显式指定看哪位医生（演示时用 demo 账号切换视角，票据仍是 ADMIN，
         //       若不放开这里，切到牙医视角只会看到 403）。总部本来就能看全连锁，
         //       这不是越权；前台没有这个接口的权限。
         Integer target = principal.isDentist() ? principal.employeeId() : employeeId;
@@ -136,7 +136,7 @@ public class AppointmentController {
         return new AppointmentResult(appointments.load(id), List.of());
     }
 
-    /** UC-05 记录就诊状态：前台把“待就诊”改为已就诊 / 未到诊 / 已取消。 */
+    /** 记录就诊状态：前台把“待就诊”改为已就诊 / 未到诊 / 已取消。 */
     @RequireRole({UserAccount.ROLE_RECEPTIONIST, UserAccount.ROLE_ADMIN})
     @PostMapping("/appointments/{id}/status")
     public AppointmentResult changeStatus(@PathVariable Integer id,
@@ -150,9 +150,9 @@ public class AppointmentController {
     }
 
     /**
-     * UC-05 的后台批处理入口：把逾期仍“待就诊”的预约批量判为未到诊。
+     * 后台批处理入口：把逾期仍“待就诊”的预约批量判为未到诊。
      *
-     * <p>报告图 14 说明写明“逾期未到诊判定由时间触发、不占窗体”，
+     * <p>“逾期未到诊判定由时间触发、不占窗体”，
      * 所以每天 00:05 由定时任务自动跑一次；这个接口是给前台的<b>手动补跑</b>——
      * 比如白天发现昨天有一批没登记，不必等到第二天零点。
      *

@@ -18,10 +18,10 @@ import com.adc.domain.model.Statement;
 import com.adc.domain.model.UserAccount;
 
 /**
- * UC-04 结算单的边界类（前台收银台）。
+ * 结算单的边界类（前台收银台）。
  * <p>
- * 权限：只有前台与总部。牙医看不到任何金额与收款动作——报告在 UC-04 的角色归口里
- * 明确写了收费发生在收银台，牙医只产出治疗清单。
+ * 权限：只有前台与总部。牙医看不到任何金额与收款动作——
+ * 收费发生在收银台，牙医只产出治疗清单。
  */
 @RequireRole({UserAccount.ROLE_RECEPTIONIST, UserAccount.ROLE_ADMIN})
 @RestController

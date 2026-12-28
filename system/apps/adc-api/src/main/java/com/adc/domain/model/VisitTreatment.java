@@ -6,11 +6,11 @@ import java.time.LocalDateTime;
 import lombok.Data;
 
 /**
- * 治疗行（报告 6.5 分析类图中的「治疗行」）。
+ * 治疗行。
  * <p>
  * 三个金额字段的关系是 {@code subtotal = consumedUnits × unitPrice}：
  * {@code unitPrice} 是开单时的价目快照，之后总部调价不影响历史单据。
- * {@code toothCode} 采用 FDI 牙位（11~48），报告 6.10 的 CHECK 约束就是按这个格式写的。
+ * {@code toothCode} 采用 FDI 牙位（11~48），CHECK 约束按这个格式校验。
  */
 @Data
 public class VisitTreatment {

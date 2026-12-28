@@ -30,12 +30,12 @@ import com.adc.web.dto.TreatmentAddRequest;
 import com.adc.web.dto.VisitStartRequest;
 
 /**
- * UC-03 记录就诊与治疗的控制类（报告 6.11）。
+ * 记录就诊与治疗的控制类。
  * <p>
  * 三条规则在这里落地：
  * <ul>
  *   <li>散客（walk-in）不补造预约，预约外键留空——它本来就没有预约；</li>
- *   <li>牙医不能把预约状态改成“已就诊”，那由 UC-05 统一负责，保证唯一改写入口；</li>
+ *   <li>牙医不能把预约状态改成“已就诊”，那由到诊登记统一负责，保证唯一改写入口；</li>
  *   <li>治疗行价格取价目表快照，客户端传价一律以服务端为准。</li>
  * </ul>
  */
@@ -151,7 +151,7 @@ public class VisitService {
 
         Patient patient = patients.findById(v.getPatientId());
         if (patient == null) {
-            throw ApiException.notFound("患者不存在，请先建档（UC-01）");
+            throw ApiException.notFound("患者不存在，请先建档");
         }
 
         visits.insert(v);
@@ -164,7 +164,7 @@ public class VisitService {
     /**
      * 追加治疗行。
      * <p>
-     * 单位价格一律取价目表，客户端传了不同价格直接拒绝——报告 UC-03 规则 2 要求
+     * 单位价格一律取价目表，客户端传了不同价格直接拒绝——规则要求
      * 特殊调价必须留痕并经主管授权，本系统不开放无授权的改价入口。
      */
     @Transactional
@@ -248,7 +248,7 @@ public class VisitService {
     }
 
     /**
-     * 过敏冲突检查（报告 UC-03 规则 5）。
+     * 过敏冲突检查（规则）。
      * <p>
      * 冲突不直接拒绝：牙医可能已换材料并口头确认过，所以要求显式带上
      * {@code allergyConfirmed=true} 才放行，把“另行确认”这个动作留在链路上。

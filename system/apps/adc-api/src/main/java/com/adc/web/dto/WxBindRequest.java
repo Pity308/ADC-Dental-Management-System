@@ -8,10 +8,10 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * UC-10 扩展 3a：患者尚无档案时，一并建立。
+ * 患者尚无档案时，一并建立。
  * <p>
  * 只收四个字段——姓名、性别、出生日期、电话。地址、邮箱、过敏史这些
- * 报告明确说了“到诊时由前台补录”，小程序不给填，避免患者自己把过敏史填错反而误导医生。
+ * 规则是“到诊时由前台补录”，小程序不给填，避免患者自己把过敏史填错反而误导医生。
  */
 public record WxBindRequest(
 

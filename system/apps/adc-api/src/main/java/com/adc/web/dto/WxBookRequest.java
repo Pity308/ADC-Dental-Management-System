@@ -9,9 +9,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * UC-10 自助预约入参。
+ * 自助预约入参。
  * <p>
- * 与 UC-02 的 {@link AppointmentCreateRequest} 相比，刻意少了三样：
+ * 与 {@link AppointmentCreateRequest} 相比，刻意少了三样：
  * <b>患者</b>（从登录态取，不信前端）、<b>预约渠道</b>（固定“小程序”）、<b>状态</b>（一律待就诊）。
  * 少掉的这三样正是权限差异——前台能替任何人下单，患者只能替自己下单。
  */

@@ -3,7 +3,7 @@ package com.adc.web.dto;
 import java.time.LocalDateTime;
 
 /**
- * UC-03 开始就诊入参。
+ * 开始就诊入参。
  * <p>
  * 两种来源共用同一个入口：
  * <ul>

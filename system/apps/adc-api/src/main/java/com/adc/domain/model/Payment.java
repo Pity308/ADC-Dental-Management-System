@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import lombok.Data;
 
 /**
- * 收款流水（报告 6.10 的 payment 表）。
+ * 收款流水。
  * <p>
  * 一张结算单可以对应多笔流水：部分支付、失败重试、退款各记一条；
  * 结算单上的 {@code paidAmount} 是这些流水汇总出来的进度，两者不能互相替代。
