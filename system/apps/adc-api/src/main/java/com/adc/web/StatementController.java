@@ -8,14 +8,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.adc.application.StatementService;
+import com.adc.common.ApiException;
 import com.adc.config.RequireRole;
 import com.adc.domain.model.Payment;
 import com.adc.domain.model.Statement;
 import com.adc.domain.model.UserAccount;
+import com.adc.web.dto.PaymentCreateRequest;
+
+import jakarta.validation.Valid;
 
 /**
  * 结算单的边界类（前台收银台）。
@@ -37,7 +42,10 @@ public class StatementController {
     /** 生成结算单：按就诊记录自动带出逐行明细与总价。 */
     @PostMapping("/statements")
     public ResponseEntity<Statement> generate(@RequestBody Map<String, Integer> body) {
-        Integer visitId = body.get("visitId");
+        Integer visitId = body == null ? null : body.get("visitId");
+        if (visitId == null) {
+            throw ApiException.badRequest("visitId 不能为空");
+        }
         Statement st = statements.generate(visitId);
         return ResponseEntity.ok(st);
     }
@@ -64,12 +72,19 @@ public class StatementController {
         return statements.reverse(id, reason);
     }
 
-    /** 到店收款：一张单可分多笔。本系统不接在线支付。 */
+    /**
+     * 到店收款：一张单可分多笔，支持在请求体传 {@code gatewayTxnNo} 或请求头传 {@code Idempotency-Key}
+     * 作为幂等键，防止弱网重试或双击重复入账。本系统不接在线支付。
+     */
     @PostMapping("/statements/{id}/payments")
-    public Statement pay(@PathVariable Integer id, @RequestBody Map<String, String> body) {
-        return statements.recordPayment(id,
-                new java.math.BigDecimal(body.get("amount")),
-                body.getOrDefault("method", "现金"));
+    public Statement pay(@PathVariable Integer id,
+                         @Valid @RequestBody PaymentCreateRequest req,
+                         @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        String method = (req.method() == null || req.method().isBlank()) ? "现金" : req.method().trim();
+        String txnNo = (req.gatewayTxnNo() != null && !req.gatewayTxnNo().isBlank())
+                ? req.gatewayTxnNo().trim()
+                : idempotencyKey;
+        return statements.recordPayment(id, req.amount(), method, txnNo);
     }
 
     @GetMapping("/statements/{id}/payments")

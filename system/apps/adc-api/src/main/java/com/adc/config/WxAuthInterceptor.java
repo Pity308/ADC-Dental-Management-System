@@ -1,8 +1,10 @@
 package com.adc.config;
 
 import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import com.adc.application.StaffContext;
 import com.adc.application.WxTokenService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,6 +31,11 @@ public class WxAuthInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        // 防御性清理员工上下文，确保小程序请求审计永远记为“系统/患者自助”而不受前序线程污染
+        StaffContext.clear();
+        if (!(handler instanceof HandlerMethod)) {
+            return true;
+        }
         String header = request.getHeader("Authorization");
         String openid = tokens.openidOf(header);
         request.setAttribute(OPENID_ATTR, openid);

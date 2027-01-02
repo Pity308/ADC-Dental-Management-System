@@ -45,6 +45,13 @@
         WHERE s.statement_id = #{statementId}
     </select>
 
+    <!-- PostgreSQL 含 LEFT JOIN 时必须写 FOR UPDATE OF s，只锁主表 statement 行 -->
+    <select id="findByIdForUpdate" resultMap="statementMap">
+        SELECT <include refid="joinCols"/> <include refid="fromJoins"/>
+        WHERE s.statement_id = #{statementId}
+        FOR UPDATE OF s
+    </select>
+
     <select id="findByNo" resultMap="statementMap">
         SELECT <include refid="joinCols"/> <include refid="fromJoins"/>
         WHERE s.statement_no = #{statementNo}
@@ -67,10 +74,10 @@
             useGeneratedKeys="true" keyProperty="statementId" keyColumn="statement_id">
         INSERT INTO statement (statement_no, visit_id, patient_id, reversal_of_id, issue_date,
                                treatment_fee, material_fee, discount, total_due,
-                               paid_amount, status)
+                               paid_amount, payment_method, payment_time, status)
         VALUES (#{statementNo}, #{visitId}, #{patientId}, #{reversalOfId}, #{issueDate},
                 #{treatmentFee}, #{materialFee}, #{discount}, #{totalDue},
-                #{paidAmount}, #{status})
+                #{paidAmount}, #{paymentMethod}, #{paymentTime}, #{status})
     </insert>
 
     <select id="lockSerial" resultType="java.lang.Integer">
@@ -101,6 +108,14 @@
         INSERT INTO payment (statement_id, amount, method, gateway_txn_no, status, paid_at, fail_reason)
         VALUES (#{statementId}, #{amount}, #{method}, #{gatewayTxnNo}, #{status}, #{paidAt}, #{failReason})
     </insert>
+
+    <select id="findPaymentByTxnNo" resultType="com.adc.domain.model.Payment">
+        SELECT payment_id, statement_id, amount, method, gateway_txn_no,
+               status, paid_at, fail_reason
+        FROM payment
+        WHERE gateway_txn_no = #{gatewayTxnNo}
+        LIMIT 1
+    </select>
 
     <!-- 别名一律用下划线形式，交给 map-underscore-to-camel-case 转换；
          PostgreSQL 会把未加引号的驼峰别名折成小写，写成 AS paymentId 反而映射不上 -->

@@ -3,6 +3,7 @@ package com.adc.web;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,8 +24,10 @@ import com.adc.common.ApiException;
 import com.adc.config.RequireRole;
 import com.adc.domain.model.Clinic;
 import com.adc.domain.model.UserAccount;
+import com.adc.infrastructure.cache.ReadCacheService;
 import com.adc.infrastructure.persistence.ClinicMapper;
 import com.adc.infrastructure.persistence.DirectoryMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.adc.web.dto.ClinicSaveRequest;
 import com.adc.web.dto.DentistClinicRequest;
 import com.adc.web.dto.DentistProfileRequest;
@@ -45,14 +48,22 @@ import com.adc.web.dto.QualificationGrantRequest;
 @RequestMapping("/api")
 public class DirectoryController {
 
+    private static final TypeReference<List<DentistCard>> CARD_LIST_TYPE = new TypeReference<>() {};
+
     private final DirectoryMapper directory;
     private final ClinicMapper clinics;
     private final ArchiveService archive;
+    private final ReadCacheService cache;
+    private final long referenceTtlSeconds;
 
-    public DirectoryController(DirectoryMapper directory, ClinicMapper clinics, ArchiveService archive) {
+    public DirectoryController(DirectoryMapper directory, ClinicMapper clinics,
+                               ArchiveService archive, ReadCacheService cache,
+                               @Value("${adc.cache.reference-ttl-seconds:300}") long referenceTtlSeconds) {
         this.directory = directory;
         this.clinics = clinics;
         this.archive = archive;
+        this.cache = cache;
+        this.referenceTtlSeconds = referenceTtlSeconds;
     }
 
     // ==================== 读 ====================
@@ -70,7 +81,9 @@ public class DirectoryController {
     @RequireRole({UserAccount.ROLE_RECEPTIONIST, UserAccount.ROLE_DENTIST, UserAccount.ROLE_ADMIN})
     @GetMapping("/dentist-cards")
     public List<DentistCard> dentistCards(@RequestParam(required = false) Integer clinicId) {
-        return directory.findDentistCards(clinicId);
+        String key = "adc:cache:dentist-cards:" + (clinicId == null ? "all" : clinicId);
+        return cache.getOrLoad(key, CARD_LIST_TYPE, Math.min(referenceTtlSeconds, 120),
+                () -> directory.findDentistCards(clinicId));
     }
 
     /** 资质字典：授予资质时的下拉数据源。 */

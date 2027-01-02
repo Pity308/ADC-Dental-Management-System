@@ -25,7 +25,9 @@ import com.adc.domain.model.Appointment;
 import com.adc.domain.model.Patient;
 import com.adc.domain.model.Visit;
 import com.adc.domain.model.Statement;
+import com.adc.infrastructure.cache.ReadCacheService;
 import com.adc.infrastructure.persistence.DirectoryMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.adc.web.dto.WxBindRequest;
 import com.adc.web.dto.WxBookRequest;
 import com.adc.web.dto.WxCancelRequest;
@@ -46,12 +48,15 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/wx")
 public class WxController {
 
+    private static final TypeReference<List<DentistCard>> CARD_LIST_TYPE = new TypeReference<>() {};
+
     private final WxAuthService auth;
     private final WxTokenService tokens;
     private final PatientSelfService self;
     private final DirectoryMapper directory;
     private final StatementService statements;
     private final VisitService visits;
+    private final ReadCacheService cache;
 
     private final boolean demoEnabled;
     private final String demoUsername;
@@ -60,7 +65,7 @@ public class WxController {
 
     public WxController(WxAuthService auth, WxTokenService tokens, PatientSelfService self,
                         DirectoryMapper directory, StatementService statements,
-                        VisitService visits,
+                        VisitService visits, ReadCacheService cache,
                         @Value("${adc.wx.demo-enabled:false}") boolean demoEnabled,
                         @Value("${adc.wx.demo-username:demo}") String demoUsername,
                         @Value("${adc.wx.demo-password:}") String demoPassword,
@@ -71,6 +76,7 @@ public class WxController {
         this.directory = directory;
         this.statements = statements;
         this.visits = visits;
+        this.cache = cache;
         this.demoEnabled = demoEnabled;
         this.demoUsername = demoUsername;
         this.demoPassword = demoPassword;
@@ -143,7 +149,8 @@ public class WxController {
      */
     @GetMapping("/dentists")
     public List<DentistCard> dentists(@RequestParam(required = false) Integer clinicId) {
-        return directory.findDentistCards(clinicId);
+        String key = "adc:cache:dentist-cards:" + (clinicId == null ? "all" : clinicId);
+        return cache.getOrLoad(key, CARD_LIST_TYPE, 120, () -> directory.findDentistCards(clinicId));
     }
 
     @GetMapping("/dentists/{id}")

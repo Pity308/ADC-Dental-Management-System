@@ -6,11 +6,8 @@ import java.util.List;
 /**
  * 极简 CSV 生成器。
  * <p>
- * 为什么不是 PDF：报表里的数字是给人再加工的（总部要拿去核账、算激励），
- * CSV 能被 Excel 直接打开、能被再导入别的系统；PDF 只能看。
- * 中文用 UTF-8 BOM 开头，否则 Windows 版 Excel 打开是乱码——这是最常见的坑。
- * <p>
- * 转义按 RFC 4180：字段里有逗号、引号、换行时整体加引号，内部引号翻倍。
+ * 中文用 UTF-8 BOM 开头（防 Windows Excel 乱码），转义按 RFC 4180，
+ * 并对非数值字符串做 CSV 公式注入防护（防止用户录入的 `=CMD|...` 在 Excel 打开时执行）。
  */
 public final class Csv {
 
@@ -43,11 +40,23 @@ public final class Csv {
             return "";
         }
         String s = String.valueOf(v);
+        // 数值类型（含负额金额如 -200.00）保持原样；文本字段若以公式触发符开头则前置单引号中和
+        if (!(v instanceof Number) && isFormulaTrigger(s)) {
+            s = "'" + s;
+        }
         boolean needQuote = s.indexOf(',') >= 0 || s.indexOf('"') >= 0
                 || s.indexOf('\n') >= 0 || s.indexOf('\r') >= 0;
         if (!needQuote) {
             return s;
         }
         return '"' + s.replace("\"", "\"\"") + '"';
+    }
+
+    private static boolean isFormulaTrigger(String s) {
+        if (s.isEmpty()) {
+            return false;
+        }
+        char first = s.charAt(0);
+        return first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r';
     }
 }

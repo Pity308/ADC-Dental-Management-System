@@ -19,6 +19,9 @@ public interface VisitMapper {
 
     Visit findById(@Param("visitId") Integer visitId);
 
+    /** 行级排他锁（FOR UPDATE OF v）：用于追加治疗与确认冻结并发串行化。 */
+    Visit findByIdForUpdate(@Param("visitId") Integer visitId);
+
     Visit findByAppointment(@Param("appointmentId") Integer appointmentId);
 
     /** 牙医工作台的当日就诊列表。 */
@@ -32,6 +35,9 @@ public interface VisitMapper {
                           @Param("clinicId") Integer clinicId);
 
     List<VisitTreatment> findTreatments(@Param("visitId") Integer visitId);
+
+    /** 批量取多条就诊记录的治疗明细，消除列表页 N+1 查询。 */
+    List<VisitTreatment> findTreatmentsByVisitIds(@Param("visitIds") List<Integer> visitIds);
 
     /** 某患者的全部就诊，按到诊时间倒序；患者端与牙医端共用。 */
     List<Visit> findByPatient(@Param("patientId") Integer patientId);

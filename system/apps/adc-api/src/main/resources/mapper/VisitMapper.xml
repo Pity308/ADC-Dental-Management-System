@@ -61,6 +61,14 @@
         WHERE v.visit_id = #{visitId}
     </select>
 
+    <!-- PostgreSQL 含 LEFT JOIN 时必须写 FOR UPDATE OF v，只锁主表 visit 行 -->
+    <select id="findByIdForUpdate" resultMap="visitMap">
+        SELECT <include refid="joinCols"/>
+        FROM visit v <include refid="joins"/>
+        WHERE v.visit_id = #{visitId}
+        FOR UPDATE OF v
+    </select>
+
     <select id="findByAppointment" resultMap="visitMap">
         SELECT <include refid="joinCols"/>
         FROM visit v <include refid="joins"/>
@@ -138,6 +146,19 @@
         JOIN treatment_item t ON t.item_id = vt.item_id
         WHERE vt.visit_id = #{visitId}
         ORDER BY vt.vt_id
+    </select>
+
+    <select id="findTreatmentsByVisitIds" resultMap="treatmentMap">
+        SELECT vt.vt_id, vt.visit_id, vt.item_id, vt.tooth_code, vt.quantity,
+               vt.consumed_units, vt.unit_price, vt.subtotal, vt.executed_time,
+               t.item_name, t.standard_unit, t.contraindication
+        FROM visit_treatment vt
+        JOIN treatment_item t ON t.item_id = vt.item_id
+        WHERE vt.visit_id IN
+        <foreach collection="visitIds" item="vid" open="(" separator="," close=")">
+            #{vid}
+        </foreach>
+        ORDER BY vt.visit_id, vt.vt_id
     </select>
 
     <insert id="insert" parameterType="com.adc.domain.model.Visit"

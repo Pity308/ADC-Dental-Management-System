@@ -29,9 +29,12 @@ import com.adc.config.StaffAuthInterceptor;
 import com.adc.domain.model.Appointment;
 import com.adc.domain.model.TreatmentItem;
 import com.adc.domain.model.UserAccount;
+import com.adc.infrastructure.cache.ReadCacheService;
 import com.adc.infrastructure.persistence.TreatmentItemMapper;
 import com.adc.web.dto.AppointmentCreateRequest;
+import com.fasterxml.jackson.core.type.TypeReference;
 
+import org.springframework.beans.factory.annotation.Value;
 import jakarta.validation.Valid;
 
 /**
@@ -51,12 +54,21 @@ import jakarta.validation.Valid;
 @RequestMapping("/api")
 public class AppointmentController {
 
+    private static final TypeReference<List<TreatmentItem>> ITEM_LIST_TYPE = new TypeReference<>() {};
+
     private final AppointmentService appointments;
     private final TreatmentItemMapper items;
+    private final ReadCacheService cache;
+    private final long referenceTtlSeconds;
 
-    public AppointmentController(AppointmentService appointments, TreatmentItemMapper items) {
+    public AppointmentController(AppointmentService appointments,
+                                 TreatmentItemMapper items,
+                                 ReadCacheService cache,
+                                 @Value("${adc.cache.reference-ttl-seconds:300}") long referenceTtlSeconds) {
         this.appointments = appointments;
         this.items = items;
+        this.cache = cache;
+        this.referenceTtlSeconds = referenceTtlSeconds;
     }
 
     /**
@@ -129,11 +141,17 @@ public class AppointmentController {
                 URI.create("/api/appointments/" + result.appointment().getAppointmentId())).body(result);
     }
 
-    /** 单条详情：牙医也要看（开诊前核对预约信息）。 */
+    /** 单条详情：牙医只能看本人的预约，防横向越权（IDOR）。 */
     @RequireRole({UserAccount.ROLE_RECEPTIONIST, UserAccount.ROLE_DENTIST, UserAccount.ROLE_ADMIN})
     @GetMapping("/appointments/{id}")
-    public AppointmentResult one(@PathVariable Integer id) {
-        return new AppointmentResult(appointments.load(id), List.of());
+    public AppointmentResult one(
+            @PathVariable Integer id,
+            @RequestAttribute(StaffAuthInterceptor.PRINCIPAL_ATTR) StaffPrincipal principal) {
+        Appointment ap = appointments.load(id);
+        if (principal.isDentist() && !principal.employeeId().equals(ap.getEmployeeId())) {
+            throw ApiException.forbidden("只能查看本人的预约详情");
+        }
+        return new AppointmentResult(ap, List.of());
     }
 
     /** 记录就诊状态：前台把“待就诊”改为已就诊 / 未到诊 / 已取消。 */
@@ -166,16 +184,23 @@ public class AppointmentController {
         return appointments.markOverdueAsNoShow(clinicId, graceMinutes);
     }
 
-    /** 前台报号用：按业务单号查，符合“对外报号用可读单号”的设计。 */
+    /** 前台报号用：按业务单号查，牙医视角仅允许查本人预约。 */
+    @RequireRole({UserAccount.ROLE_RECEPTIONIST, UserAccount.ROLE_DENTIST, UserAccount.ROLE_ADMIN})
     @GetMapping("/appointments/by-no/{no}")
-    public AppointmentResult byNo(@PathVariable String no) {
-        return new AppointmentResult(appointments.loadByNo(no), List.of());
+    public AppointmentResult byNo(
+            @PathVariable String no,
+            @RequestAttribute(StaffAuthInterceptor.PRINCIPAL_ATTR) StaffPrincipal principal) {
+        Appointment ap = appointments.loadByNo(no);
+        if (principal.isDentist() && !principal.employeeId().equals(ap.getEmployeeId())) {
+            throw ApiException.forbidden("只能查看本人的预约详情");
+        }
+        return new AppointmentResult(ap, List.of());
     }
 
-    /** 价目表：前台受理时选治疗需求用。 */
+    /** 价目表：前台与患者端高频只读，走 Redis Cache-Aside。 */
     @PublicApi
     @GetMapping("/treatment-items")
     public List<TreatmentItem> treatmentItems() {
-        return items.findActive();
+        return cache.getOrLoad("adc:cache:items:active", ITEM_LIST_TYPE, referenceTtlSeconds, items::findActive);
     }
 }

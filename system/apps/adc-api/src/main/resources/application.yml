@@ -9,8 +9,14 @@ spring:
     username: postgres
     password: ""
     hikari:
-      maximum-pool-size: 10
+      maximum-pool-size: 16
       connection-timeout: 5000
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      timeout: 500ms
+      connect-timeout: 500ms
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -34,6 +40,12 @@ mybatis:
 # 小程序。app-id / app-secret 留空时走本地开发模式：
 # openid 由 code 派生，整条链路可跑；上线前必须填齐，否则登录一律走派生值。
 adc:
+  redis:
+    enabled: ${ADC_REDIS_ENABLED:true}
+  cache:
+    availability-ttl-seconds: 60
+    reference-ttl-seconds: 300
+    empty-ttl-seconds: 20
   wx:
     app-id: ""
     app-secret: ""
@@ -47,18 +59,20 @@ adc:
     demo-password: "123456"
     # 演示档案的固定 openid，与 V14 迁移里那条患者记录对应；真实患者不会撞上这个值。
     demo-openid: demo-openid-adc
-  # 手机验证码（演示实现）：没有接真实短信通道，签发后直接把码回显给前端。
-  # 接入短信服务商后把 demo-enabled 设为 false，并在 SmsCodeService.issue 里补发送调用。
+  # 手机验证码（优先 Redis Lua 滑动窗口限流 + TTL 存储；Redis 不可用时降级到有界 TTL 内存表）
   sms:
     demo-enabled: true
     demo-code: "123456"
     ttl-seconds: 300
     resend-seconds: 60
+    hourly-limit: 5
   # 员工登录态（12 小时）。密钥与患者端分开，一条请求只能过其中一道闸。
   auth:
     # 仓库里只放占位符；真实密钥由部署环境的 .env（ADC_AUTH_TOKEN_SECRET）注入，勿写回本文件。
     token-secret: "change-me-staff-token-secret"
     token-ttl-seconds: 43200
+    # 正式环境可置为 true，若忘记注入密钥直接启动失败（Fail-Fast）
+    strict-secrets: false
   # 后台批处理
   jobs:
     no-show-enabled: true

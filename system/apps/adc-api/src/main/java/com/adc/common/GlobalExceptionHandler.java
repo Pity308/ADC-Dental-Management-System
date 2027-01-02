@@ -1,20 +1,23 @@
 package com.adc.common;
 
+import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.time.OffsetDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 统一异常出口。
@@ -22,16 +25,6 @@ import java.util.Map;
  * 系统级设计约束：所有失败都以固定结构的 JSON 返回，
  * 前端（员工端 B/S 与患者端小程序）只需按 {@code error.code} 分支，
  * 不需要解析自然语言提示。
- * <p>
- * 响应结构：
- * <pre>
- * {
- *   "code": "BUSINESS_RULE_VIOLATED",
- *   "message": "该时段已被占用",
- *   "timestamp": "2026-10-22T15:01:02+08:00",
- *   "fieldErrors": { "patientName": "不能为空" }   // 仅参数校验错误时出现
- * }
- * </pre>
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -59,10 +52,31 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({MissingServletRequestParameterException.class,
-                       MethodArgumentTypeMismatchException.class})
+                       MethodArgumentTypeMismatchException.class,
+                       IllegalArgumentException.class})
     public ResponseEntity<Map<String, Object>> handleBadParam(Exception ex) {
         return ResponseEntity.badRequest()
                 .body(body("BAD_REQUEST", ex.getMessage(), null));
+    }
+
+    /** 请求体 JSON 损坏或字段类型错误（如金额传入非数字）统一返回 400，不暴露 500。 */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleUnreadable(HttpMessageNotReadableException ex) {
+        log.warn("请求体解析失败: {}", ex.getMessage());
+        return ResponseEntity.badRequest()
+                .body(body("BAD_REQUEST", "请求体 JSON 格式不正确或字段类型不合法", null));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(body("METHOD_NOT_ALLOWED", "不支持的请求方法：" + ex.getMethod(), null));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(body("NOT_FOUND", "接口或资源不存在", null));
     }
 
     /**

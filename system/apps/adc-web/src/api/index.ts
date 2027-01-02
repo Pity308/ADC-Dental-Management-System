@@ -202,6 +202,7 @@ export interface Payment {
   paymentId: number
   amount: number
   method: string
+  gatewayTxnNo?: string | null
   status: string
   paidAt: string
 }
@@ -423,8 +424,12 @@ export const api = {
     http.get<Statement[]>('/patients/' + patientId + '/statements'),
   reverseStatement: (id: number, reason: string) =>
     http.post<Statement>('/statements/' + id + '/reverse', { reason }),
-  pay: (id: number, amount: string, method: string) =>
-    http.post<Statement>('/statements/' + id + '/payments', { amount, method }),
+  pay: (id: number, amount: string, method: string, gatewayTxnNo?: string) =>
+    http.post<Statement>('/statements/' + id + '/payments', {
+      amount,
+      method,
+      ...(gatewayTxnNo ? { gatewayTxnNo } : {}),
+    }),
   payments: (id: number) => http.get<Payment[]>('/statements/' + id + '/payments'),
 
   cancellationReport: (params: { from: string; to: string; clinicId?: number }) => {

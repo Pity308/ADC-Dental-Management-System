@@ -139,6 +139,16 @@
         WHERE a.appointment_id = #{appointmentId}
     </select>
 
+    <select id="findByIdForUpdate" resultMap="appointmentMap">
+        SELECT <include refid="joinCols"/>
+        FROM appointment a
+        JOIN patient  p ON p.patient_id  = a.patient_id
+        JOIN employee e ON e.employee_id = a.employee_id
+        JOIN clinic   c ON c.clinic_id   = a.clinic_id
+        WHERE a.appointment_id = #{appointmentId}
+        FOR UPDATE OF a
+    </select>
+
     <!-- 前台到诊登记 / 牙医待就诊列表：按日期 + 诊所 / 牙医 / 状态过滤 -->
     <select id="findByFilter" resultMap="appointmentMap">
         SELECT <include refid="joinCols"/>
@@ -172,6 +182,7 @@
         JOIN employee e ON e.employee_id = a.employee_id
         JOIN clinic   c ON c.clinic_id   = a.clinic_id
         WHERE a.status = '待就诊'
+          AND NOT EXISTS (SELECT 1 FROM visit v WHERE v.appointment_id = a.appointment_id)
           AND a.appointment_time
               + (a.expected_minutes * INTERVAL '1 minute')
               + make_interval(mins => #{graceMinutes}) &lt; #{now}
@@ -225,6 +236,24 @@
         SELECT item_id FROM appointment_treatment WHERE appointment_id = #{appointmentId}
         ORDER BY item_id
     </select>
+
+    <select id="findTreatmentItemRows" resultType="com.adc.application.dto.AppointmentTreatmentRow">
+        SELECT appointment_id, item_id
+        FROM appointment_treatment
+        WHERE appointment_id IN
+        <foreach collection="appointmentIds" item="aid" open="(" separator="," close=")">
+            #{aid}
+        </foreach>
+        ORDER BY appointment_id, item_id
+    </select>
+
+    <update id="updateStatusFromPending">
+        UPDATE appointment
+        SET status = #{status},
+            cancel_reason = #{cancelReason}
+        WHERE appointment_id = #{appointmentId}
+          AND status = '待就诊'
+    </update>
 
     <update id="updateStatus">
         UPDATE appointment

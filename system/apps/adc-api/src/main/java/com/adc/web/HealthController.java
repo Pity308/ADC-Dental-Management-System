@@ -11,9 +11,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.adc.config.PublicApi;
+import com.adc.infrastructure.cache.ReadCacheService;
 
 /**
- * 健康检查与自检端点。不是业务用例，只用于确认“服务起来了、库连上了、表建全了”。
+ * 健康检查与自检端点。不是业务用例，只用于确认“服务起来了、库连上了、Redis 可用、表建全了”。
  * <p>
  * 放行给未登录访问：登录页顶部那条状态灯要在登录之前显示。
  */
@@ -23,9 +24,11 @@ import com.adc.config.PublicApi;
 public class HealthController {
 
     private final JdbcTemplate jdbc;
+    private final ReadCacheService cache;
 
-    public HealthController(JdbcTemplate jdbc) {
+    public HealthController(JdbcTemplate jdbc, ReadCacheService cache) {
         this.jdbc = jdbc;
+        this.cache = cache;
     }
 
     @GetMapping("/health")
@@ -49,6 +52,7 @@ public class HealthController {
                         + "where success = true order by installed_rank",
                 String.class);
         body.put("migrations", applied);
+        body.put("cache", cache.stats());
         return body;
     }
 
@@ -63,5 +67,11 @@ public class HealthController {
         body.put("treatmentItems", jdbc.queryForObject("select count(*) from treatment_item", Integer.class));
         body.put("dentistShifts", jdbc.queryForObject("select count(*) from dentist_schedule", Integer.class));
         return body;
+    }
+
+    /** Redis Cache-Aside 命中率与连接状态观测。 */
+    @GetMapping("/health/cache")
+    public Map<String, Object> cacheStats() {
+        return cache.stats();
     }
 }

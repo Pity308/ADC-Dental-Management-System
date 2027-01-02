@@ -17,6 +17,9 @@ public interface StatementMapper {
 
     Statement findById(@Param("statementId") Integer statementId);
 
+    /** 行级排他锁（FOR UPDATE OF s）：用于收款与红冲串行化，防止并发双击造成丢更新或重复退款。 */
+    Statement findByIdForUpdate(@Param("statementId") Integer statementId);
+
     Statement findByNo(@Param("statementNo") String statementNo);
 
     Statement findByVisit(@Param("visitId") Integer visitId);
@@ -40,6 +43,8 @@ public interface StatementMapper {
                      @Param("status") String status);
 
     int insertPayment(Payment payment);
+
+    Payment findPaymentByTxnNo(@Param("gatewayTxnNo") String gatewayTxnNo);
 
     List<Payment> findPayments(@Param("statementId") Integer statementId);
 }

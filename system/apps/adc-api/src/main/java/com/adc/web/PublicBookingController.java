@@ -15,9 +15,11 @@ import com.adc.application.dto.AppointmentResult;
 import com.adc.common.ApiException;
 import com.adc.config.PublicApi;
 import com.adc.domain.model.Patient;
+import com.adc.infrastructure.cache.ReadCacheService;
 import com.adc.infrastructure.persistence.PatientMapper;
 import com.adc.web.dto.AppointmentCreateRequest;
 import com.adc.web.dto.PatientCreateRequest;
+import com.fasterxml.jackson.core.type.TypeReference;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -46,31 +48,37 @@ import jakarta.validation.constraints.Size;
 @RequestMapping("/api/public")
 public class PublicBookingController {
 
+    private static final TypeReference<List<com.adc.application.dto.DentistCard>> CARD_LIST_TYPE = new TypeReference<>() {};
+
     private final PatientMapper patients;
     private final PatientRegistrationService registration;
     private final AppointmentService appointments;
     private final com.adc.infrastructure.persistence.DirectoryMapper directory;
     private final SmsCodeService smsCodes;
+    private final ReadCacheService cache;
 
     public PublicBookingController(PatientMapper patients,
                                    PatientRegistrationService registration,
                                    AppointmentService appointments,
                                    com.adc.infrastructure.persistence.DirectoryMapper directory,
-                                   SmsCodeService smsCodes) {
+                                   SmsCodeService smsCodes,
+                                   ReadCacheService cache) {
         this.patients = patients;
         this.registration = registration;
         this.appointments = appointments;
         this.directory = directory;
         this.smsCodes = smsCodes;
+        this.cache = cache;
     }
 
     /**
      * 官网医生墙：只给对外名片字段（头像、职称、学历、擅长、接诊量），
-     * 与小程序 /api/wx/dentists 同一份数据，避免官网和小程序两套介绍对不上。
+     * 与小程序 /api/wx/dentists 共享同一份 Redis Cache-Aside 缓存。
      */
     @org.springframework.web.bind.annotation.GetMapping("/dentists")
     public List<com.adc.application.dto.DentistCard> dentists() {
-        return directory.findDentistCards(null);
+        return cache.getOrLoad("adc:cache:dentist-cards:all", CARD_LIST_TYPE, 120,
+                () -> directory.findDentistCards(null));
     }
 
     /**

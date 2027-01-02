@@ -8,6 +8,8 @@ import java.util.Base64;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -23,14 +25,23 @@ import com.adc.common.ApiException;
 @Service
 public class WxTokenService {
 
+    private static final Logger log = LoggerFactory.getLogger(WxTokenService.class);
     private static final String HMAC = "HmacSHA256";
 
     private final byte[] secret;
     private final long ttlSeconds;
 
     public WxTokenService(@Value("${adc.wx.token-secret:adc-local-dev-token-secret}") String secret,
-                          @Value("${adc.wx.token-ttl-seconds:604800}") long ttlSeconds) {
-        this.secret = secret.getBytes(StandardCharsets.UTF_8);
+                          @Value("${adc.wx.token-ttl-seconds:604800}") long ttlSeconds,
+                          @Value("${adc.auth.strict-secrets:false}") boolean strictSecrets) {
+        if (secret == null || secret.isBlank() || secret.startsWith("change-me-")
+                || "adc-local-dev-token-secret".equals(secret)) {
+            if (strictSecrets) {
+                throw new IllegalStateException("生产模式禁止使用默认小程序签名密钥，请通过 ADC_WX_TOKEN_SECRET 注入强密钥");
+            }
+            log.warn("当前正在使用默认/占位小程序签名密钥（adc.wx.token-secret），上线前请通过环境变量注入随机强密钥");
+        }
+        this.secret = (secret == null ? "" : secret).getBytes(StandardCharsets.UTF_8);
         this.ttlSeconds = ttlSeconds;
     }
 
@@ -63,7 +74,12 @@ public class WxTokenService {
         if (bar <= 0) {
             throw unauthorized("登录态已失效，请重新授权");
         }
-        long exp = Long.parseLong(payload.substring(bar + 1));
+        long exp;
+        try {
+            exp = Long.parseLong(payload.substring(bar + 1));
+        } catch (NumberFormatException e) {
+            throw unauthorized("登录态已失效，请重新授权");
+        }
         if (Instant.now().getEpochSecond() > exp) {
             throw unauthorized("登录已过期，请重新授权");
         }

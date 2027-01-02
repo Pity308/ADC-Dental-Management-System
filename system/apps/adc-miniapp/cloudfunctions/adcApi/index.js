@@ -6,21 +6,55 @@
  * 云函数调用走的是微信自己的通道，完全不校验域名白名单，
  * 所以小程序端换成 wx.cloud.callFunction 之后，体验版不点「打开调试」也能联网。
  *
- * 只做转发，不碰业务：鉴权仍然由后端用 Authorization 头里的票判定。
- * 用 Node 原生 http 模块，零依赖，云函数上传后无需装包。
+ * 安全收口：
+ * 1. 仅放行患者端白名单前缀（/api/wx/、/api/public/、/api/availability、/api/treatment-items、/api/clinics、/api/health），
+ *    不再把员工/总部管理接口暴露给小程序云函数；
+ * 2. 拒绝路径穿越（.. / 反斜杠 / 协议注入 / 控制字符）并校验规范化后的 pathname 与 origin。
  */
 const http = require('http')
+const https = require('https')
 
 const BASE = process.env.ADC_API_BASE || 'http://47.111.70.208:8080'
 const TIMEOUT = 8000
+const ALLOWED_METHODS = new Set(['GET', 'POST'])
+const ALLOWED_PREFIXES = [
+  '/api/wx/',
+  '/api/public/',
+  '/api/availability',
+  '/api/treatment-items',
+  '/api/clinics',
+  '/api/health'
+]
+
+function isAllowedPath(rawPath) {
+  if (typeof rawPath !== 'string' || !rawPath.startsWith('/api/')) return false
+  if (rawPath.includes('..') || rawPath.includes('\\') || rawPath.includes('@') || /[\r\n\0]/.test(rawPath)) {
+    return false
+  }
+  let baseUrl
+  let resolved
+  try {
+    baseUrl = new URL(BASE)
+    resolved = new URL(rawPath, baseUrl)
+  } catch (e) {
+    return false
+  }
+  if (resolved.origin !== baseUrl.origin) return false
+  const pathname = resolved.pathname
+  return ALLOWED_PREFIXES.some(function (prefix) {
+    return pathname === prefix || pathname.startsWith(prefix)
+  })
+}
 
 function forward(path, method, headers, body) {
   return new Promise(function (resolve, reject) {
-    const u = new URL(BASE + path)
-    const req = http.request(
+    const baseUrl = new URL(BASE)
+    const u = new URL(path, baseUrl)
+    const client = u.protocol === 'https:' ? https : http
+    const req = client.request(
       {
         hostname: u.hostname,
-        port: u.port || 80,
+        port: u.port || (u.protocol === 'https:' ? 443 : 80),
         path: u.pathname + u.search,
         method: method,
         headers: headers,
@@ -44,9 +78,11 @@ exports.main = async function (event) {
   const path = (event && event.path) || ''
   const method = ((event && event.method) || 'GET').toUpperCase()
 
-  // 只允许转发到本系统的 /api 路径，避免被当成任意代理使用
-  if (path.indexOf('/api/') !== 0) {
-    return { status: 400, data: { message: '非法路径' } }
+  if (!ALLOWED_METHODS.has(method)) {
+    return { status: 405, data: { message: '不允许的请求方法' } }
+  }
+  if (!isAllowedPath(path)) {
+    return { status: 400, data: { message: '非法或未授权的路径' } }
   }
 
   const headers = { 'Content-Type': 'application/json' }

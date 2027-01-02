@@ -6,9 +6,13 @@ Thumbs.db
 .env
 *.local
 
-# 依赖与构建产物（adc-web/dist 作为部署静态资源保留在仓库中）
+# 依赖与构建产物（Docker Compose 构建阶段自动编译前后端，不把二进制与构建产物提交进 Git）
 node_modules/
 target/
+dist/
+system/apps/adc-web/dist/
+system/deploy-server/*.jar
+*.jar
 *.log
 
 # IDE

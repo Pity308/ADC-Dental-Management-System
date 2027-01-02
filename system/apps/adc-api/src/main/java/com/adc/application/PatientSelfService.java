@@ -4,11 +4,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.adc.application.dto.AppointmentResult;
+import com.adc.application.dto.AppointmentTreatmentRow;
 import com.adc.common.ApiException;
 import com.adc.domain.model.Appointment;
 import com.adc.domain.model.Patient;
@@ -146,8 +149,15 @@ public class PatientSelfService {
         Patient p = requirePatient(openid);
         List<Appointment> list = appointmentMapper.findByPatient(
                 p.getPatientId(), LocalDateTime.now().minusDays(30));
-        for (Appointment a : list) {
-            a.setTreatmentItemIds(appointmentMapper.findTreatmentItemIds(a.getAppointmentId()));
+        if (!list.isEmpty()) {
+            List<Integer> ids = list.stream().map(Appointment::getAppointmentId).distinct().toList();
+            Map<Integer, List<Integer>> byAp = appointmentMapper.findTreatmentItemRows(ids).stream()
+                    .collect(Collectors.groupingBy(
+                            AppointmentTreatmentRow::appointmentId,
+                            Collectors.mapping(AppointmentTreatmentRow::itemId, Collectors.toList())));
+            for (Appointment a : list) {
+                a.setTreatmentItemIds(new ArrayList<>(byAp.getOrDefault(a.getAppointmentId(), List.of())));
+            }
         }
         return list;
     }

@@ -8,6 +8,8 @@ import java.util.Base64;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +26,7 @@ import com.adc.domain.model.UserAccount;
 @Service
 public class StaffTokenService {
 
+    private static final Logger log = LoggerFactory.getLogger(StaffTokenService.class);
     private static final String HMAC = "HmacSHA256";
     private static final String BEARER = "Bearer ";
 
@@ -31,8 +34,16 @@ public class StaffTokenService {
     private final long ttlSeconds;
 
     public StaffTokenService(@Value("${adc.auth.token-secret:adc-local-staff-secret}") String secret,
-                             @Value("${adc.auth.token-ttl-seconds:43200}") long ttlSeconds) {
-        this.secret = secret.getBytes(StandardCharsets.UTF_8);
+                             @Value("${adc.auth.token-ttl-seconds:43200}") long ttlSeconds,
+                             @Value("${adc.auth.strict-secrets:false}") boolean strictSecrets) {
+        if (secret == null || secret.isBlank() || secret.startsWith("change-me-")
+                || "adc-local-staff-secret".equals(secret)) {
+            if (strictSecrets) {
+                throw new IllegalStateException("生产模式禁止使用默认员工签名密钥，请通过 ADC_AUTH_TOKEN_SECRET 注入强密钥");
+            }
+            log.warn("当前正在使用默认/占位员工签名密钥（adc.auth.token-secret），上线前请通过环境变量注入随机强密钥");
+        }
+        this.secret = (secret == null ? "" : secret).getBytes(StandardCharsets.UTF_8);
         this.ttlSeconds = ttlSeconds;
     }
 
@@ -74,8 +85,12 @@ public class StaffTokenService {
         if (Instant.now().getEpochSecond() > exp) {
             throw unauthorized("登录已过期，请重新登录");
         }
-        Integer clinicId = parts[3].isEmpty() ? null : Integer.valueOf(parts[3]);
-        return new StaffPrincipal(Integer.valueOf(parts[0]), Integer.valueOf(parts[1]), parts[2], clinicId);
+        try {
+            Integer clinicId = parts[3].isEmpty() ? null : Integer.valueOf(parts[3]);
+            return new StaffPrincipal(Integer.valueOf(parts[0]), Integer.valueOf(parts[1]), parts[2], clinicId);
+        } catch (NumberFormatException e) {
+            throw unauthorized("登录态已失效，请重新登录");
+        }
     }
 
     // ------------------------------------------------------------------

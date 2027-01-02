@@ -23,6 +23,9 @@ const okMsg = ref('')
 
 const payAmount = ref('')
 const payMethod = ref('现金')
+const payTxnNo = ref('')
+const paying = ref(false)
+const pendingIdemKey = ref('')
 const reverseReason = ref('')
 const showReverse = ref(false)
 
@@ -71,6 +74,8 @@ async function openVisit(v: Visit) {
     }
     current.value = st
     payAmount.value = String(Math.max(0, remaining.value))
+    payTxnNo.value = ''
+    pendingIdemKey.value = ''
     payments.value = await api.payments(st.statementId)
   } catch (e) {
     err.value = e instanceof ApiError ? e.message : String(e)
@@ -78,14 +83,22 @@ async function openVisit(v: Visit) {
 }
 
 async function pay() {
-  if (!current.value) return
+  if (!current.value || paying.value) return
   err.value = ''
   okMsg.value = ''
+  paying.value = true
+  // 同一次收款动作复用同一幂等键（若前台未手填 POS 凭据号，则自动生成防弱网重复入账）
+  if (!pendingIdemKey.value) {
+    pendingIdemKey.value = `POS-${current.value.statementId}-${Date.now().toString(36)}`
+  }
+  const txnKey = payTxnNo.value.trim() || pendingIdemKey.value
   try {
-    const st = await api.pay(current.value.statementId, payAmount.value, payMethod.value)
+    const st = await api.pay(current.value.statementId, payAmount.value, payMethod.value, txnKey)
     current.value = st
     payments.value = await api.payments(st.statementId)
     payAmount.value = String(Math.max(0, remaining.value))
+    payTxnNo.value = ''
+    pendingIdemKey.value = ''
     okMsg.value =
       st.status === '已结算'
         ? `收款完成，结算单已结清（￥${st.paidAmount}）`
@@ -93,6 +106,8 @@ async function pay() {
     await load()
   } catch (e) {
     err.value = e instanceof ApiError ? e.message : String(e)
+  } finally {
+    paying.value = false
   }
 }
 
@@ -228,13 +243,21 @@ function statusTag(s: string) {
             </select>
           </div>
         </div>
+        <div class="field" style="margin-bottom: 8px">
+          <label>收款凭据号（可选，作幂等键防重复入账）</label>
+          <input
+            v-model="payTxnNo"
+            placeholder="留空则自动生成防重凭据号，也可填 POS 流水号"
+            :disabled="current.status === '已结算' || current.reversal"
+          />
+        </div>
         <button
           class="btn primary"
           style="width: 100%"
-          :disabled="current.status === '已结算' || current.reversal || remaining <= 0"
+          :disabled="paying || current.status === '已结算' || current.reversal || remaining <= 0"
           @click="pay"
         >
-          {{ current.status === '已结算' ? '已结清' : current.reversal ? '红字单不可收款' : '确认收款' }}
+          {{ paying ? '入账中…' : current.status === '已结算' ? '已结清' : current.reversal ? '红字单不可收款' : '确认收款' }}
         </button>
 
         <div class="divider"></div>

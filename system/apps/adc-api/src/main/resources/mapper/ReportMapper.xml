@@ -36,7 +36,9 @@
             LEFT JOIN visit     v  ON v.visit_id      = s.visit_id
             LEFT JOIN statement o  ON o.statement_id  = s.reversal_of_id
             LEFT JOIN visit     ov ON ov.visit_id     = o.visit_id
-            WHERE s.status IN ('已出具', '待支付', '已结算')
+            -- 必须包含“已红冲”：原单(+金额, 已红冲) 与 红字单(-金额, 已结算/已出具) 在 SUM 中自然抵销归零；
+            -- 若漏掉“已红冲”，原单被排除而红字单被计入，会导致一笔红冲双倍扣减收入变成负数。
+            WHERE s.status IN ('已出具', '待支付', '已结算', '已红冲')
               AND s.issue_date &gt;= #{from}
               AND s.issue_date &lt;= #{to}
             GROUP BY COALESCE(v.clinic_id, ov.clinic_id)
@@ -99,7 +101,9 @@
             LEFT JOIN visit     v  ON v.visit_id     = s.visit_id
             LEFT JOIN statement o  ON o.statement_id = s.reversal_of_id
             LEFT JOIN visit     ov ON ov.visit_id    = o.visit_id
-            WHERE s.status IN ('已出具', '待支付', '已结算')
+            -- 必须包含“已红冲”：原单(+金额, 已红冲) 与 红字单(-金额, 已结算/已出具) 在 SUM 中自然抵销归零；
+            -- 若漏掉“已红冲”，原单被排除而红字单被计入，会导致一笔红冲双倍扣减收入变成负数。
+            WHERE s.status IN ('已出具', '待支付', '已结算', '已红冲')
               AND s.issue_date &gt;= #{start}
               AND s.issue_date &lt;  #{end}
             GROUP BY COALESCE(v.employee_id, ov.employee_id)

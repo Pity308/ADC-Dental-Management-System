@@ -2,6 +2,7 @@ package com.adc.web;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,28 +11,35 @@ import org.springframework.web.bind.annotation.RestController;
 import com.adc.common.ApiException;
 import com.adc.config.PublicApi;
 import com.adc.domain.model.Clinic;
+import com.adc.infrastructure.cache.ReadCacheService;
 import com.adc.infrastructure.persistence.ClinicMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
 
 /**
- * 诊所查询（只读部分）。边界类只做入参取出与结果呈现，不做业务判断。
- * <p>
- * 只读放行：诊所名称、地址、电话是患者预约时必须看到的信息，小程序也在用同一套接口。
- * 改状态（POST）在 DirectoryController 里，那条要 ADMIN。
+ * 诊所查询（只读部分，接入 Redis Cache-Aside，诊所档案变更后事务提交自动失效）。
  */
 @PublicApi
 @RestController
 @RequestMapping("/api/clinics")
 public class ClinicController {
 
-    private final ClinicMapper clinics;
+    private static final TypeReference<List<Clinic>> CLINIC_LIST_TYPE = new TypeReference<>() {};
 
-    public ClinicController(ClinicMapper clinics) {
+    private final ClinicMapper clinics;
+    private final ReadCacheService cache;
+    private final long referenceTtlSeconds;
+
+    public ClinicController(ClinicMapper clinics,
+                            ReadCacheService cache,
+                            @Value("${adc.cache.reference-ttl-seconds:300}") long referenceTtlSeconds) {
         this.clinics = clinics;
+        this.cache = cache;
+        this.referenceTtlSeconds = referenceTtlSeconds;
     }
 
     @GetMapping
     public List<Clinic> list() {
-        return clinics.findAll();
+        return cache.getOrLoad("adc:cache:clinics:all", CLINIC_LIST_TYPE, referenceTtlSeconds, clinics::findAll);
     }
 
     @GetMapping("/{id}")

@@ -48,12 +48,13 @@ show("2 无票访问 /me（应 401）", st, body)
 st, body = call("GET", "/api/wx/me")
 show("3 当前档案", st, body)
 
-# 4. 建档
+# 4. 建档（先过演示短信验证码校验）
 st, body = call("POST", "/api/wx/bind", {
     "fullName": "苏念",
     "gender": "女",
     "birthDate": "1998-06-15",
     "phone": "13712345678",
+    "smsCode": "123456",
 })
 show("4 绑定/建档", st, body)
 patient_id = body.get("patientId") if body else None
@@ -104,7 +105,7 @@ st, body = call("POST", "/api/wx/login", {"code": "dev-code-B"}, auth=False)
 token_b = body["token"]
 TOKEN["v"] = token_b
 call("POST", "/api/wx/bind", {"fullName": "周舟", "gender": "男",
-                              "birthDate": "1990-01-01", "phone": "13600001111"})
+                              "birthDate": "1990-01-01", "phone": "13600001111", "smsCode": "123456"})
 st, body = call("POST", "/api/wx/appointments/6/cancel", {"reason": "越权尝试"})
 show("11 患者 B 取消患者 A 的预约（应 403 或 422）", st, body)
 

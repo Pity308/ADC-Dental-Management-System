@@ -8,6 +8,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.adc.application.dto.AppointmentTreatmentRow;
 import com.adc.domain.model.Appointment;
 import com.adc.domain.model.BusyInterval;
 import com.adc.domain.model.DentistShift;
@@ -55,6 +56,9 @@ public interface AppointmentMapper {
 
     List<Integer> findTreatmentItemIds(@Param("appointmentId") Integer appointmentId);
 
+    /** 批量取多条预约的治疗项目，消除患者预约列表 N+1 查询。 */
+    List<AppointmentTreatmentRow> findTreatmentItemRows(@Param("appointmentIds") List<Integer> appointmentIds);
+
     /** 按日期 + 诊所 / 牙医 / 状态取列表（到诊登记与牙医待就诊列表共用）。 */
     List<Appointment> findByFilter(@Param("dayStart") LocalDateTime dayStart,
                                    @Param("dayEnd") LocalDateTime dayEnd,
@@ -63,6 +67,9 @@ public interface AppointmentMapper {
                                    @Param("status") String status);
 
     Appointment findById(@Param("appointmentId") Integer appointmentId);
+
+    /** 行级排他锁（FOR UPDATE OF a）：用于状态改写与逾期批处理并发串行化。 */
+    Appointment findByIdForUpdate(@Param("appointmentId") Integer appointmentId);
 
     /**
      * 逾期仍停在“待就诊”的预约（后台批处理的判定依据）。
@@ -79,6 +86,11 @@ public interface AppointmentMapper {
     /** 患者近 N 天未到诊次数，用于未到诊提示（不阻断）。 */
     int countNoShowSince(@Param("patientId") Integer patientId,
                          @Param("since") LocalDateTime since);
+
+    /** 状态改写（仅当当前仍为“待就诊”时生效，防止并发双写覆盖）。 */
+    int updateStatusFromPending(@Param("appointmentId") Integer appointmentId,
+                                @Param("status") String status,
+                                @Param("cancelReason") String cancelReason);
 
     /** 状态改写。 */
     int updateStatus(@Param("appointmentId") Integer appointmentId,

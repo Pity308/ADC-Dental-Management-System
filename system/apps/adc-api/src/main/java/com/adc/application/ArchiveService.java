@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,7 @@ import com.adc.application.dto.DentistQualificationRow;
 import com.adc.application.dto.QualificationOption;
 import com.adc.common.ApiException;
 import com.adc.domain.model.Clinic;
+import com.adc.infrastructure.cache.ReadCacheService;
 import com.adc.infrastructure.persistence.ClinicMapper;
 import com.adc.infrastructure.persistence.DirectoryMapper;
 import com.adc.web.dto.ClinicSaveRequest;
@@ -53,11 +55,19 @@ public class ArchiveService {
     private final DirectoryMapper directory;
     private final ClinicMapper clinics;
     private final AuditService audit;
+    private final ReadCacheService cache;
 
-    public ArchiveService(DirectoryMapper directory, ClinicMapper clinics, AuditService audit) {
+    @Autowired
+    public ArchiveService(DirectoryMapper directory, ClinicMapper clinics,
+                          AuditService audit, ReadCacheService cache) {
         this.directory = directory;
         this.clinics = clinics;
         this.audit = audit;
+        this.cache = cache == null ? ReadCacheService.disabled() : cache;
+    }
+
+    public ArchiveService(DirectoryMapper directory, ClinicMapper clinics, AuditService audit) {
+        this(directory, clinics, audit, ReadCacheService.disabled());
     }
 
     // ==================== 牙医资质档案 ====================
@@ -104,6 +114,7 @@ public class ArchiveService {
                 title.isEmpty() ? null : title);
         audit.record("修改牙医档案", "dentist", employeeId,
                 "证书编号 " + licenseNo + "，职称 " + (title.isEmpty() ? "未填" : title));
+        evictArchiveCaches();
         return reloadProfile(employeeId);
     }
 
@@ -146,6 +157,7 @@ public class ArchiveService {
         audit.record("授予资质", "dentist_qualification", employeeId,
                 "牙医#" + employeeId + " 取得“" + q.qualificationName() + "”，取得日期 "
                 + obtainDate + (certNo.isEmpty() ? "" : "，证书 " + certNo));
+        evictArchiveCaches();
         return directory.findDentistQualifications(employeeId);
     }
 
@@ -178,6 +190,7 @@ public class ArchiveService {
         directory.deleteDentistQualification(employeeId, qualificationId);
         audit.record("撤销资质", "dentist_qualification", employeeId,
                 "牙医#" + employeeId + " 撤销“" + q.qualificationName() + "”（已确认无未来预约依赖）");
+        evictArchiveCaches();
         return directory.findDentistQualifications(employeeId);
     }
 
@@ -215,6 +228,7 @@ public class ArchiveService {
         audit.record("登记执业点", "dentist_clinic", employeeId,
                 "牙医#" + employeeId + " 在“" + clinic.getClinicName() + "”登记执业点"
                 + (req.primary() ? "（主执业点）" : "（轮转）"));
+        evictArchiveCaches();
         return directory.findDentistClinics(employeeId);
     }
 
@@ -245,6 +259,7 @@ public class ArchiveService {
         directory.deleteDentistClinic(employeeId, clinicId);
         audit.record("撤销执业点", "dentist_clinic", employeeId,
                 "牙医#" + employeeId + " 撤销“" + clinic.getClinicName() + "”执业点（已确认无未来预约）");
+        evictArchiveCaches();
         return directory.findDentistClinics(employeeId);
     }
 
@@ -269,6 +284,7 @@ public class ArchiveService {
         audit.record("新建诊所", "clinic", c.getClinicId(),
                 c.getClinicCode() + " · " + c.getClinicName() + " · " + c.getCity()
                 + " · 状态 " + c.getStatus());
+        evictArchiveCaches();
         return clinics.findById(c.getClinicId());
     }
 
@@ -283,12 +299,13 @@ public class ArchiveService {
         String oldStatus = c.getStatus();
         if (req.status() != null && !req.status().isBlank()) {
             String status = requireStatus(req.status());
-            // 关闭前仍走“未来预约”校验，与状态切换接口同一口径
-            if (!status.equals(oldStatus) && "关闭".equals(status)) {
+            // 置为“关闭”或“筹备”前均走“未来预约”校验，与 changeStatus 接口严格同一口径
+            if (!status.equals(oldStatus) && ("关闭".equals(status) || "筹备".equals(status))) {
                 int future = directory.countFutureAppointments(clinicId, LocalDateTime.now());
                 if (future > 0) {
                     throw ApiException.unprocessable(
-                            "该诊所未来还有 " + future + " 条待就诊预约，不能直接关闭");
+                            "该诊所未来还有 " + future + " 条待就诊预约，不能直接"
+                            + ("关闭".equals(status) ? "关闭" : "置为筹备") + "；请先联系患者改约或取消");
                 }
             }
             c.setStatus(status);
@@ -303,6 +320,7 @@ public class ArchiveService {
                 + (c.getManagerName() == null ? "未填" : c.getManagerName())
                 + " · 面积 " + (c.getAreaSqm() == null ? "未填" : c.getAreaSqm() + "㎡")
                 + (c.getStatus().equals(oldStatus) ? "" : " · 状态 " + oldStatus + " → " + c.getStatus()));
+        evictArchiveCaches();
         return clinics.findById(clinicId);
     }
 
@@ -330,6 +348,7 @@ public class ArchiveService {
         directory.updateClinicStatus(clinicId, next);
         audit.record("切换诊所状态", "clinic", clinicId,
                 c.getClinicCode() + " · " + c.getClinicName() + "：" + c.getStatus() + " → " + next);
+        evictArchiveCaches();
         return clinics.findById(clinicId);
     }
 
@@ -405,6 +424,10 @@ public class ArchiveService {
                 .filter(d -> d.employeeId().equals(employeeId))
                 .findFirst()
                 .orElseThrow(() -> ApiException.notFound("牙医不存在：" + employeeId));
+    }
+
+    private void evictArchiveCaches() {
+        cache.evictByPrefixAfterCommit("adc:cache:clinics:", "adc:cache:dentist-cards:", "adc:cache:avail:");
     }
 
     private static String trim(String s) {

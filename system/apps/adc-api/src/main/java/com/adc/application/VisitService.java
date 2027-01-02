@@ -1,25 +1,26 @@
 package com.adc.application;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.adc.application.dto.DentistPatientRow;
+import com.adc.application.dto.VisitLedgerRow;
 import com.adc.common.ApiException;
 import com.adc.domain.model.Appointment;
 import com.adc.domain.model.Patient;
 import com.adc.domain.model.PatientAllergy;
 import com.adc.domain.model.TreatmentItem;
-import com.adc.application.dto.DentistPatientRow;
-import com.adc.application.dto.VisitLedgerRow;
 import com.adc.domain.model.Visit;
 import com.adc.domain.model.VisitTreatment;
 import com.adc.infrastructure.persistence.AppointmentMapper;
@@ -36,7 +37,8 @@ import com.adc.web.dto.VisitStartRequest;
  * <ul>
  *   <li>散客（walk-in）不补造预约，预约外键留空——它本来就没有预约；</li>
  *   <li>牙医不能把预约状态改成“已就诊”，那由到诊登记统一负责，保证唯一改写入口；</li>
- *   <li>治疗行价格取价目表快照，客户端传价一律以服务端为准。</li>
+ *   <li>治疗行价格取价目表快照，客户端传价一律以服务端为准；</li>
+ *   <li>追加治疗与确认冻结对 visit 加行级排他锁（{@code FOR UPDATE OF v}），避免并发漏冻。</li>
  * </ul>
  */
 @Service
@@ -59,13 +61,6 @@ public class VisitService {
         this.audit = audit;
     }
 
-    /** 开始就诊：来自当日预约，或未预约的散客。 */
-    @Transactional
-    /**
-     * 患者就诊历史（含治疗明细）。
-     * <p>谁能看到它由调用方按角色把关：患者端按 openid 取自己，牙医端只放行 DENTIST。
-     * 明细逐条查（一次几十条），没做批量——真到几千条再换一次 join 取回。
-     */
     /**
      * 前台就诊流水：某天（可限诊所）的到诊与金额。
      * 只回时间、患者、诊所、金额四列，不含诊断——前台核对的是账，不是病。
@@ -103,15 +98,25 @@ public class VisitService {
         return out;
     }
 
+    /**
+     * 患者就诊历史（含治疗明细），批量回填消除 N+1。
+     * <p>谁能看到它由调用方按角色把关：患者端按 openid 取自己，牙医端只放行 DENTIST / ADMIN。
+     */
     public List<Visit> patientHistory(Integer patientId) {
         List<Visit> list = visits.findByPatient(patientId);
-        for (Visit v : list) {
-            v.setTreatments(visits.findTreatments(v.getVisitId()));
-        }
+        attachTreatments(list);
         return list;
     }
 
+    /** 开始就诊：来自当日预约，或未预约的散客（与审计同事务）。 */
+    @Transactional
     public Visit start(VisitStartRequest req) {
+        return start(req, null);
+    }
+
+    /** 开始就诊（支持传入当前登录员工，用于牙医端水平越权校验）。 */
+    @Transactional
+    public Visit start(VisitStartRequest req, StaffPrincipal principal) {
         Visit v = new Visit();
         v.setStatus(Visit.IN_PROGRESS);
         v.setChiefComplaint(blankToNull(req.chiefComplaint()));
@@ -123,6 +128,10 @@ public class VisitService {
             Appointment ap = appointments.findById(req.appointmentId());
             if (ap == null) {
                 throw ApiException.notFound("预约不存在：" + req.appointmentId());
+            }
+            if (principal != null && principal.isDentist()
+                    && !principal.employeeId().equals(ap.getEmployeeId())) {
+                throw ApiException.forbidden("不能替其他牙医的预约开诊");
             }
             if (visits.findByAppointment(ap.getAppointmentId()) != null) {
                 throw ApiException.conflict("该预约已生成过就诊记录，不能重复开就诊");
@@ -141,11 +150,14 @@ public class VisitService {
             if (req.patientId() == null) {
                 throw ApiException.badRequest("散客就诊必须指定患者（或先建档）");
             }
-            if (req.employeeId() == null || req.clinicId() == null) {
+            Integer dentistId = (principal != null && principal.isDentist())
+                    ? principal.employeeId()
+                    : req.employeeId();
+            if (dentistId == null || req.clinicId() == null) {
                 throw ApiException.badRequest("散客就诊必须指定接诊牙医与诊所");
             }
             v.setPatientId(req.patientId());
-            v.setEmployeeId(req.employeeId());
+            v.setEmployeeId(dentistId);
             v.setClinicId(req.clinicId());
         }
 
@@ -154,7 +166,15 @@ public class VisitService {
             throw ApiException.notFound("患者不存在，请先建档");
         }
 
-        visits.insert(v);
+        try {
+            visits.insert(v);
+        } catch (DataIntegrityViolationException ex) {
+            String msg = String.valueOf(ex.getMostSpecificCause().getMessage());
+            if (msg.contains("appointment_id")) {
+                throw ApiException.conflict("该预约已生成过就诊记录，不能重复开就诊");
+            }
+            throw ex;
+        }
         audit.record("开诊", "visit", v.getVisitId(),
                 patient.getFullName() + " · " + (v.getAppointmentId() == null ? "散客" : "预约#" + v.getAppointmentId())
                 + " · 主诉：" + (v.getChiefComplaint() == null ? "未填" : v.getChiefComplaint()));
@@ -162,14 +182,20 @@ public class VisitService {
     }
 
     /**
-     * 追加治疗行。
+     * 追加治疗行（行级排他锁防与确认冻结并发交错）。
      * <p>
      * 单位价格一律取价目表，客户端传了不同价格直接拒绝——规则要求
      * 特殊调价必须留痕并经主管授权，本系统不开放无授权的改价入口。
      */
     @Transactional
     public Visit addTreatment(Integer visitId, TreatmentAddRequest req) {
-        Visit visit = load(visitId);
+        return addTreatment(visitId, req, null);
+    }
+
+    @Transactional
+    public Visit addTreatment(Integer visitId, TreatmentAddRequest req, StaffPrincipal principal) {
+        Visit visit = lockAndLoad(visitId);
+        assertDentistOwnsVisit(visit, principal);
         visit.requireEditable();
 
         TreatmentItem item = items.findById(req.itemId());
@@ -212,10 +238,16 @@ public class VisitService {
         return load(visitId);
     }
 
-    /** 确认就诊：治疗行冻结，之后只能通过红冲更正。 */
+    /** 确认就诊：行锁串行化后治疗行冻结，之后只能通过红冲更正。 */
     @Transactional
     public Visit confirm(Integer visitId) {
-        Visit visit = load(visitId);
+        return confirm(visitId, null);
+    }
+
+    @Transactional
+    public Visit confirm(Integer visitId, StaffPrincipal principal) {
+        Visit visit = lockAndLoad(visitId);
+        assertDentistOwnsVisit(visit, principal);
         visit.complete(LocalDateTime.now());
         visits.complete(visitId, visit.getEndTime());
         audit.record("完成就诊", "visit", visitId,
@@ -223,11 +255,11 @@ public class VisitService {
         return load(visitId);
     }
 
-    /** 某天某诊所的就诊列表（前台开单入口）。 */
-    public List<Visit> findByDay(java.time.LocalDate date, Integer clinicId) {
+    /** 某天某诊所的就诊列表（前台开单入口 / 牙医查看，批量回填消除 N+1）。 */
+    public List<Visit> findByDay(LocalDate date, Integer clinicId) {
         LocalDateTime dayStart = date.atStartOfDay();
         List<Visit> list = visits.findByDay(dayStart, dayStart.plusDays(1), clinicId);
-        list.forEach(v -> v.setTreatments(visits.findTreatments(v.getVisitId())));
+        attachTreatments(list);
         return list;
     }
 
@@ -243,8 +275,46 @@ public class VisitService {
     public List<Visit> todayOfDentist(Integer employeeId) {
         LocalDateTime dayStart = LocalDateTime.now().toLocalDate().atStartOfDay();
         List<Visit> list = visits.findByDentistAndDate(employeeId, dayStart, dayStart.plusDays(1));
-        list.forEach(v -> v.setTreatments(visits.findTreatments(v.getVisitId())));
+        attachTreatments(list);
         return list;
+    }
+
+    /**
+     * 前台角色脱敏：前台只需核对开单与收费金额，不暴露病史主诉与诊断。
+     */
+    public static void redactClinicalFieldsIfReception(Visit v, StaffPrincipal principal) {
+        if (principal != null && principal.isReceptionist()) {
+            v.setChiefComplaint(null);
+            v.setDiagnosis(null);
+        }
+    }
+
+    private Visit lockAndLoad(Integer visitId) {
+        Visit v = visits.findByIdForUpdate(visitId);
+        if (v == null) {
+            throw ApiException.notFound("就诊记录不存在：" + visitId);
+        }
+        v.setTreatments(visits.findTreatments(visitId));
+        return v;
+    }
+
+    private static void assertDentistOwnsVisit(Visit visit, StaffPrincipal principal) {
+        if (principal != null && principal.isDentist()
+                && !principal.employeeId().equals(visit.getEmployeeId())) {
+            throw ApiException.forbidden("只能操作本人接诊的就诊记录");
+        }
+    }
+
+    private void attachTreatments(List<Visit> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        List<Integer> ids = list.stream().map(Visit::getVisitId).distinct().toList();
+        Map<Integer, List<VisitTreatment>> grouped = visits.findTreatmentsByVisitIds(ids).stream()
+                .collect(Collectors.groupingBy(VisitTreatment::getVisitId));
+        for (Visit v : list) {
+            v.setTreatments(new ArrayList<>(grouped.getOrDefault(v.getVisitId(), List.of())));
+        }
     }
 
     /**

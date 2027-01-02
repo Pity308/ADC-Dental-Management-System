@@ -22,9 +22,14 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 
-BASE = "http://127.0.0.1:8080"
+BASE = os.environ.get("ADC_BASE", "http://127.0.0.1:8080")
 PW = "123456"
 PSQL = os.environ.get("ADC_PSQL", r"D:/clearbrook-cdc/.postgres/pgsql/bin/psql.exe")
+DOCKER_PG = os.environ.get("ADC_DOCKER_PG", "")
+PG_HOST = os.environ.get("ADC_PG_HOST", "127.0.0.1")
+PG_PORT = os.environ.get("ADC_PG_PORT", "5433")
+PG_USER = os.environ.get("ADC_PG_USER", "postgres")
+PG_DB = os.environ.get("ADC_PG_DB", "adc")
 TEST_NO = "SWEEPTEST0001"
 
 # U& 转义：待就诊 / 未到诊 / 电话 / 现金 / 一次性测试患者
@@ -65,9 +70,13 @@ def check(label, actual, expected):
 
 
 def sql(statement):
-    r = subprocess.run([PSQL, "-h", "127.0.0.1", "-p", "5433", "-U", "postgres",
-                        "-d", "adc", "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", statement],
-                       capture_output=True, text=True)
+    if DOCKER_PG:
+        cmd = ["docker", "exec", DOCKER_PG, "psql", "-U", PG_USER, "-d", PG_DB,
+               "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", statement]
+    else:
+        cmd = [PSQL, "-h", PG_HOST, "-p", PG_PORT, "-U", PG_USER,
+               "-d", PG_DB, "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", statement]
+    r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         print(r.stdout, r.stderr)
         raise SystemExit("psql 执行失败")
